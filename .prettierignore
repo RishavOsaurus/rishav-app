@@ -1,0 +1,11 @@
+node_modules
+.expo
+dist
+package-lock.json
+docs
+specs
+intent
+*.md
+.claude
+# Expo rewrites this file in its own format on start/export
+tsconfig.json
