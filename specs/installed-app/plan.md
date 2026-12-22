@@ -53,3 +53,5 @@ No conflicts. No secrets in code or logs, checks run before every build, both ne
 - The checks are their own workflow (`checks.yml`), so the build and the update sender share them.
 - The update is bundled and checked for secret keys first, then sent, so nothing unchecked leaves GitHub.
 - `updates.url` and the Expo project ID are added in step 8, once the owner's Expo account exists.
+- **AltStore Classic instead of SideStore** (2026-12-22). LocalDevVPN, which SideStore needs, was removed from the App Store, and iloader failed with Apple error -29004. AltStore signs in through the PC's own iTunes. The cost: the weekly refresh needs the PC on, so the spec's "without help" now means "whenever the PC is on".
+- The first Mac build worked on the first run (`ios-1.0.0-1`). The app installed, opened and restored the owner's data.

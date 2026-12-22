@@ -49,6 +49,15 @@ describe('About in Profile', () => {
     expect(timestamp! - before).toBeLessThan(150_000);
   });
 
+  it('gives the alarm a UUID, the only kind of id the iPhone accepts', async () => {
+    await renderRouter('./src/app', { initialUrl: '/profile' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Test alarm in 2 minutes' }));
+    expect(await screen.findByText(/^Alarm set for /)).toBeOnTheScreen();
+    expect(scheduler.scheduleAlarmAsync.mock.calls[0][0].id).toMatch(
+      /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
+    );
+  });
+
   it('says so when the phone refuses alarms', async () => {
     scheduler.requestPermissionsAsync.mockResolvedValueOnce({
       platform: 'ios',

@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -6,7 +7,6 @@ import { ThemedText } from '@/components/themed-text';
 
 type AlarmPackage = typeof import('react-native-alarm-scheduler');
 
-const TEST_ALARM_ID = 'alarm-test';
 const DELAY_MS = 2 * 60 * 1000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -21,7 +21,7 @@ async function setTestAlarm(): Promise<string> {
   if (access.status !== 'authorized') return `The phone didn't allow alarms (${access.status}).`;
   const at = new Date(Date.now() + DELAY_MS);
   await AlarmScheduler.scheduleAlarmAsync({
-    id: TEST_ALARM_ID,
+    id: randomUUID(), // iOS accepts nothing else
     hour: at.getHours(),
     minute: at.getMinutes(),
     timestamp: at.getTime(),
