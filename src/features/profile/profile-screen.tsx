@@ -4,6 +4,7 @@ import { Card } from '@/components/card';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 
+import { AboutSection } from './about-section';
 import { AccountSection } from './account-section';
 import { BackupSection } from './backup-section';
 import { CalendarPicker } from './calendar-picker';
@@ -34,6 +35,11 @@ export function ProfileScreen() {
       <View className="gap-sm">
         <ThemedText variant="title-2">Account</ThemedText>
         <AccountSection />
+      </View>
+
+      <View className="gap-sm">
+        <ThemedText variant="title-2">About</ThemedText>
+        <AboutSection />
       </View>
     </Screen>
   );

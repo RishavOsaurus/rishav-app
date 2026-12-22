@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The Rishav App: a private, single-owner personal life-management app (tasks, goals, habits, money, documents, notes/journal) for Android and iOS. The full product spec is `docs/initial_docs.md` (PRD v1.0); it is the source of truth for scope, stack and deferred features.
 
-Status: Phase 1 (foundation), Phase 2a (tasks, projects, reminders, cloud backup and restore; `specs/phase-2a-tasks/`), Phase 2b (goals, resolutions, habits; `specs/phase-2b-goals-habits/`), Phase 2c (people and birthdays; `specs/phase-2c-people-birthdays/`) and the Nepali calendar (`specs/nepali-calendar/`) are built. Next: alarm-style reminders, then the installed app.
+Status: Phase 1 (foundation), Phase 2a (tasks, projects, reminders, cloud backup and restore; `specs/phase-2a-tasks/`), Phase 2b (goals, resolutions, habits; `specs/phase-2b-goals-habits/`), Phase 2c (people and birthdays; `specs/phase-2c-people-birthdays/`) and the Nepali calendar (`specs/nepali-calendar/`) are built. The installed iPhone app (`specs/installed-app/`) is in progress; alarm-style reminders (`intent/alarm-reminders.md`) follow.
 
 ## Stack
 
@@ -32,7 +32,8 @@ Package manager: **npm**.
 - Test (all): `npx jest` (jest-expo preset + React Native Testing Library)
 - Test (single file): `npx jest path/to/file.test.ts`
 - Test (single test by name): `npx jest -t "test name"`
-- Build/install on devices: not yet set up.
+- iPhone build: GitHub → Actions → **Build iPhone app** (unsigned `.ipa` on the Releases page, installed with SideStore). Small changes: **Send update**. Steps in `RUNBOOK.md`.
+- The GitHub project is public and holds only the local `public` branch. Never push local `main`: its history has the owner's email.
 
 ## Conventions
 
@@ -64,6 +65,7 @@ Feature-based Expo Router app in `src/` (set up in Phase 1, `specs/phase-1-found
 - `src/lib/sync/`: the reusable backup pattern. A repository write calls `saveAndQueue(tx, table, row, op)`, which saves the whole row and appends a `sync_outbox` entry in the same transaction. `uploader.ts` uploads (newest per row, parents first by `SYNCED_TABLES` order, upsert by id); `backup-engine.ts`/`backup-runtime.tsx` decide when; `restore.ts` brings rows back (newer wins, not re-queued). Deletes are soft (`deleted_at`). A new synced table needs: a local migration, a Supabase migration with RLS, an entry in `SYNCED_TABLES`, and `rls-check.sql` checks.
 - `src/lib/calendar/`: the Nepali calendar (Bikram Sambat). `bs.ts` converts BS ↔ AD on local days using only `nepali-date-converter`'s month-length table (2000–2090 BS; null outside it). `format.ts` writes a day in either calendar. `month.ts` holds months and grids for `CalendarGrid`/`DateField` in `src/components/`. `preference.ts` stores the owner's calendar (kv-store and Zustand, default AD). Stored dates stay AD local days; only yearly dates, goals, resolutions and monthly/yearly repeats remember a calendar. Label helpers take `cal` as their last argument, defaulting to AD.
 - `src/lib/notifications/`: `reconcile.ts` (pure; one list from tasks, habits and people, by `kind`) and `scheduler.ts` keep the phone's notifications equal to the database; identifier = reminder id.
+- `.github/workflows/`: `checks.yml` runs first in both `ios-build.yml` and `update.yml`. Updates use `expo-updates` with the `fingerprint` runtime version, compared with the newest release's `fingerprint.txt`, so a native change needs a new build. `scripts/check-*.mjs` keep secret keys out of builds.
 - `src/lib/local-changes.ts`: `notifyLocalChange()` after writes wakes backup and reminders.
 - Tests: `jest/setup.js` fakes Reanimated, Supabase (`jest/supabase-fake.ts`, signed in by default, with an in-memory table store), local authentication (unlock succeeds), notifications (`jest/notifications-fake.js`) and expo-network. SQLite is real: `SQLiteProvider` runs on Node's built-in `node:sqlite` (`jest/expo-sqlite-fake.js`), and repository tests use `createTestDb` (`jest/sqlite-node.ts`). Screen tests render the whole app with `renderRouter`.
 

@@ -1,0 +1,74 @@
+# Builds the iPhone app on a GitHub Mac and puts the .ipa on the Releases page.
+# Started by hand: Actions -> Build iPhone app -> Run workflow.
+# The app is not signed here. SideStore signs it with the owner's free Apple ID.
+name: Build iPhone app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: ios-build
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    name: Build
+    needs: checks
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: write # to publish the release
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Use Xcode 27.1
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app
+      - run: npm ci
+      - name: Check the Supabase settings
+        run: node scripts/check-build-settings.mjs
+      - name: Create the iPhone project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install the iPhone libraries
+        run: pod install
+        working-directory: ios
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          workspace=$(ls -d ios/*.xcworkspace)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild archive \
+            -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -E 'error:|\*\* .* FAILED' "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -40; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Package the .ipa and check it for secrets
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app "$RUNNER_TEMP/ipa/Payload/"
+          node scripts/check-app-for-secrets.mjs "$RUNNER_TEMP/ipa/Payload"
+          cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/TheRishavApp.ipa" Payload
+          # The fingerprint inside the app decides which updates it accepts.
+          find Payload -type f -name fingerprint -exec cp {} "$RUNNER_TEMP/fingerprint.txt" \;
+          test -s "$RUNNER_TEMP/fingerprint.txt"
+          ls -lh "$RUNNER_TEMP/TheRishavApp.ipa"
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          gh release create "ios-$version-${{ github.run_number }}" \
+            "$RUNNER_TEMP/TheRishavApp.ipa" "$RUNNER_TEMP/fingerprint.txt" \
+            --target "$GITHUB_SHA" --latest \
+            --title "The Rishav App $version for iPhone (build run ${{ github.run_number }})" \
+            --notes "Unsigned iPhone app. Install it with SideStore; see RUNBOOK.md."

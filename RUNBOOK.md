@@ -6,7 +6,9 @@ How to run The Rishav App, its settings, and fixes for problems we've hit.
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| The app | Your phone, in Expo Go (dev) | Started from this computer with `npx expo start` |
+| The app | Your iPhone, installed with SideStore | Works with this computer off. See **The installed app** below |
+| The app, for testing | Your phone, in Expo Go (dev) | Started from this computer with `npx expo start` |
+| iPhone builds and updates | GitHub Actions (`.github/workflows/`), started by hand | Builds go to the Releases page; updates go through Expo (channel `live`) |
 | Local database | On the phone (`rishav.db`, SQLite) | Created and migrated automatically on launch |
 | Sign-in and cloud data | Supabase (your project) | Schema in `supabase/migrations/`; privacy check in `supabase/tests/rls-check.sql` |
 | Cloud backup | Phone → Supabase tables `projects`, `tasks`, `subtasks`, `task_reminders`, `goals`, `milestones`, `habits`, `habit_logs`, `resolutions`, `resolution_habits`, `people`, `important_dates` | Every change is queued on the phone (`sync_outbox`) and uploaded at start, 1.5 s after changes, on returning to the app and when the connection returns |
@@ -24,6 +26,16 @@ Copy `.env.example` to `.env` and fill in:
 Never use the secret / `service_role` key: the app refuses to start with one.
 After changing `.env`, restart with `npx expo start --clear`.
 
+### Settings on GitHub
+
+The builds can't see `.env`, so the same values are saved on GitHub: the project's **Settings → Secrets and variables → Actions → New repository secret**. GitHub hides them, even from you.
+
+| Name | What it is |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | The same as in `.env` |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The same as in `.env` (the publishable key, never the secret one) |
+| `EXPO_TOKEN` | expo.dev → Account settings → Access tokens. Only **Send update** uses it |
+
 ## Start
 
 1. `npm install` (first time, or after pulling changes)
@@ -38,6 +50,40 @@ After changing `.env`, restart with `npx expo start --clear`.
 - Supabase: running `supabase/tests/rls-check.sql` in the SQL Editor shows 34 × PASS.
 - Backup: Profile → Backup says "Everything is backed up." Rows appear in Supabase → Table Editor → `tasks`.
 - Reminders: a reminder 2 minutes ahead fires with the app closed.
+
+## The installed app (iPhone)
+
+### First install
+
+You need this PC, a cable, Wi-Fi, and an iPhone with a passcode.
+
+1. On the PC, install **iTunes** from Apple's website, then **iloader** (the `.msi`) from the [SideStore guide](https://docs.sidestore.io/docs/installation/install).
+2. On the iPhone, install **LocalDevVPN** from the App Store, open it, tap **Connect** and allow the VPN. It only talks to your own phone.
+3. Plug the iPhone in and tap **Trust**. In iloader, sign in with your Apple ID and choose **Install SideStore (Stable)**.
+4. On the iPhone: Settings → General → **VPN & Device Management** → your Apple ID → **Trust**. Then Settings → Privacy & Security → **Developer Mode** → on (the phone restarts).
+5. Open SideStore, sign in, and in **My Apps** tap **7 DAYS** once to finish its setup.
+6. In Expo Go, open Profile → Backup and check that it says **Everything is backed up**.
+7. In Safari on the iPhone, open the [Releases page](https://github.com/RishavOsaurus/rishav-app/releases) and download `TheRishavApp.ipa`.
+8. In SideStore → **My Apps**, tap **+** and choose the file.
+9. Open The Rishav App, sign in, and accept the restore. Allow notifications when it asks.
+
+From now on, use Expo Go only for testing. Both apps would remind you otherwise: iPhone Settings → Notifications → Expo Go → off.
+
+### A new build
+
+Do steps 7 and 8 again, over the app that's there. **Don't delete the old app first**: that erases what's on the phone (the cloud backup stays).
+
+### Nightly refresh
+
+A free Apple ID signs apps for 7 days, so the phone renews them every night. In the **Shortcuts** app:
+
+1. New shortcut with these actions in order: LocalDevVPN **Connect** → **Open URL** `sidestore://` → **Wait** 10 seconds → SideStore **Refresh All Apps** → LocalDevVPN **Disconnect**.
+2. Automation → **Time of Day**, every day, at a time the phone is on Wi-Fi → **Run Immediately** → that shortcut.
+3. The next morning, SideStore → My Apps should show **7 DAYS** again.
+
+### Sending a small change
+
+GitHub → Actions → **Send update** → **Run workflow**. Then open the app, close it fully, and open it again. Profile → About shows when the running update was published.
 
 ## Troubleshooting
 
@@ -64,3 +110,9 @@ After changing `.env`, restart with `npx expo start --clear`.
 | Habit reminders stopped after a long time away | Habit reminders are scheduled 7 days ahead and topped up whenever the app opens | Open the app once; they're rescheduled straight away |
 | A habit reminder came although it's done | It was ticked on another screen while the app was closed, or after the reminder had already fired | Ticking in the app cancels that day's reminder immediately; nothing to fix |
 | Terminal warns "expo-notifications … Push notifications … removed from Expo Go" / "not fully supported in Expo Go" | Expo Go can't do **push** (server-sent) notifications | Harmless: reminders are **local** notifications, which work in Expo Go. Gone in the installed app |
+| The installed app won't open ("no longer available" or it closes at once) | The 7 days ran out | Turn on LocalDevVPN, open SideStore → My Apps → refresh. If SideStore won't open either, install it again with iloader. Don't delete The Rishav App |
+| SideStore can't refresh, often after an iPhone update | The link between the phone and SideStore (the pairing file) expired | Plug into the PC, open iloader → **Delete Stored Pairing**, tap Trust, then **Manage Pairing File** → **Place** next to SideStore |
+| The nightly shortcut fails but refreshing by hand works | Reported on iOS 27 | Keep the `sidestore://` step and make the wait longer; refresh by hand meanwhile |
+| SideStore says there are too many apps | A free Apple ID allows 3 apps at once, SideStore included | Remove another sideloaded app |
+| **Send update** stops with "The iPhone side of the app changed" | The change needs a new build | Run **Build iPhone app** and install it |
+| A build stops at "Check the Supabase settings" | A GitHub secret is missing or holds the wrong key | See **Settings on GitHub** |

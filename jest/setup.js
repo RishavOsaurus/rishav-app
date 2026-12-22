@@ -66,3 +66,21 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
   getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }));
+
+// Updates: running as installed, with no update downloaded.
+jest.mock('expo-updates', () => ({
+  __esModule: true,
+  isEnabled: true,
+  isEmbeddedLaunch: true,
+  updateId: null,
+  createdAt: null,
+}));
+
+// Alarms (temporary test button): allowed, and every alarm is recorded.
+jest.mock('react-native-alarm-scheduler', () => ({
+  __esModule: true,
+  default: {
+    requestPermissionsAsync: jest.fn(async () => ({ status: 'authorized' })),
+    scheduleAlarmAsync: jest.fn(async (alarm) => alarm),
+  },
+}));

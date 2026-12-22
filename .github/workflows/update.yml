@@ -1,0 +1,65 @@
+# Sends screen and code changes to the installed app, without a new build.
+# Started by hand: Actions -> Send update -> Run workflow.
+# Stops if the newest iPhone build can't run this code; then build again instead.
+name: Send update
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed, in a few words
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: update
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  update:
+    name: Send
+    needs: checks
+    # Same machine type as the build, so the fingerprints can be compared.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check the Supabase settings
+        run: node scripts/check-build-settings.mjs
+      - name: Check that the newest iPhone build can run this
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern fingerprint.txt --dir "$RUNNER_TEMP"
+          built=$(tr -d '[:space:]' < "$RUNNER_TEMP/fingerprint.txt")
+          now=$(npx expo-updates runtimeversion:resolve --platform ios | jq -r .runtimeVersion)
+          echo "Newest build: $built"
+          echo "This code:    $now"
+          if [ "$built" != "$now" ]; then
+            echo "::error::The iPhone side of the app changed. Run 'Build iPhone app' and install that instead."
+            exit 1
+          fi
+      - name: Bundle and check for secrets
+        run: |
+          npx expo export --platform ios --output-dir dist
+          node scripts/check-app-for-secrets.mjs dist
+      - name: Send
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          npx --yes eas-cli@28.5.0 update --channel live --platform ios \
+            --environment production --skip-bundler --input-dir dist \
+            --message "$MESSAGE" --non-interactive

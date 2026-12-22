@@ -44,7 +44,9 @@ npx jest path/to/file.test.ts   # one test file
 
 ## Installing on phones
 
-Not set up yet. Planned: an Android `.apk` installed directly, and an iOS `.ipa` built on GitHub Actions and installed with SideStore.
+**iPhone:** GitHub builds the app on one of its Macs (Actions → **Build iPhone app** → **Run workflow**) and puts `TheRishavApp.ipa` on the [Releases page](https://github.com/RishavOsaurus/rishav-app/releases). SideStore installs it with a free Apple ID. Small changes then arrive through **Send update**, without reinstalling. Step-by-step guide: [`RUNBOOK.md`](RUNBOOK.md#the-installed-app-iphone).
+
+**Android:** not set up yet.
 
 ## Licence
 

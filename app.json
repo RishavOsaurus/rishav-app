@@ -7,6 +7,23 @@
     "icon": "./assets/images/icon.png",
     "scheme": "rishavapp",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6aee84a9-0c00-4260-b7f4-25f95fd90fc4",
+      "requestHeaders": {
+        "expo-channel-name": "live"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.rishavosaurus.rishavapp",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0F3A34",
@@ -48,13 +65,26 @@
         "expo-notifications",
         {
           "color": "#0F3A34",
-          "defaultChannel": "reminders"
+          "defaultChannel": "reminders",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "react-native-alarm-scheduler",
+        {
+          "alarmKitUsageDescription": "Lets the app ring an alarm at the time you choose."
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "rishavosauruss-team",
+    "extra": {
+      "eas": {
+        "projectId": "6aee84a9-0c00-4260-b7f4-25f95fd90fc4"
+      }
     }
   }
 }
