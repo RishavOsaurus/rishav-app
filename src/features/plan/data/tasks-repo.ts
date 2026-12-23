@@ -1,5 +1,6 @@
 import type { Db } from '@/lib/db/database';
 import { newId } from '@/lib/ids';
+import type { AlertStyle } from '@/lib/notifications/alert-style';
 import { saveAndQueue } from '@/lib/sync/outbox';
 import {
   addDays,
@@ -129,12 +130,15 @@ const toColumns = (data: TaskData) => ({
   recurrence: data.recurrence ? JSON.stringify(data.recurrence) : null,
 });
 
+/** A reminder chosen in the New task form. A bare time is a notification. */
+export type NewReminder = Date | { at: Date; alert_style: AlertStyle };
+
 /** Creates a task, with any reminders chosen in the form, in one step. */
 export async function createTask(
   db: Db,
   data: TaskData,
   now = new Date(),
-  reminderTimes: readonly Date[] = [],
+  reminders: readonly NewReminder[] = [],
 ): Promise<TaskRow> {
   const at = nowIso(now);
   const row: TaskRow = {
@@ -148,11 +152,14 @@ export async function createTask(
   };
   await db.transaction(async (tx) => {
     await saveAndQueue(tx, 'tasks', row, 'insert', now);
-    for (const fireAt of reminderTimes) {
+    for (const r of reminders) {
+      const { at: fireAt, alert_style } =
+        r instanceof Date ? { at: r, alert_style: 'notification' as const } : r;
       const reminder: ReminderRow = {
         id: newId(),
         task_id: row.id,
         fire_at: fireAt.toISOString(),
+        alert_style,
         created_at: at,
         updated_at: at,
         deleted_at: null,
@@ -179,7 +186,13 @@ export async function updateTask(
 }
 
 /** A reminder as the edit form holds it: saved (with id) or new, and whether the person changed its time. */
-export type ReminderDraft = { id: string | null; at: Date; touched: boolean };
+export type ReminderDraft = {
+  id: string | null;
+  at: Date;
+  touched: boolean;
+  /** Left out: a saved reminder keeps its style, a new one is a notification. */
+  alert_style?: AlertStyle;
+};
 
 /**
  * Saves the edit form in one step: the task's fields and its reminders, made
@@ -225,6 +238,7 @@ export async function saveTaskEdits(
           id: newId(),
           task_id: id,
           fire_at: draft.at.toISOString(),
+          alert_style: draft.alert_style ?? 'notification',
           created_at: at,
           updated_at: at,
           deleted_at: null,
@@ -235,11 +249,12 @@ export async function saveTaskEdits(
       const fire_at = draft.touched
         ? draft.at.toISOString()
         : new Date(Date.parse(saved.fire_at) + shift).toISOString();
-      if (fire_at !== saved.fire_at) {
+      const alert_style = draft.alert_style ?? saved.alert_style;
+      if (fire_at !== saved.fire_at || alert_style !== saved.alert_style) {
         await saveAndQueue(
           tx,
           'task_reminders',
-          { ...saved, fire_at, updated_at: at },
+          { ...saved, fire_at, alert_style, updated_at: at },
           'update',
           now,
         );

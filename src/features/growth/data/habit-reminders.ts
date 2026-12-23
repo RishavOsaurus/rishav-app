@@ -4,8 +4,8 @@ import { addDays, localDateTimeToIso, todayLocal, type LocalDate } from '@/lib/t
 
 import { isDone, isPaused, isScheduled, weekStart } from '../domain/schedule';
 import type { HabitRow, HabitRules } from '../domain/types';
-import { allLogs } from './habit-logs-repo';
-import { rulesOf } from './habits-repo';
+import { allLogs, logsOf } from './habit-logs-repo';
+import { getHabit, rulesOf } from './habits-repo';
 
 /** How many days ahead habit reminders are scheduled (refreshed every time the app opens). */
 export const HABIT_REMINDER_DAYS = 7;
@@ -57,6 +57,7 @@ export async function listHabitReminders(db: Db, now: Date): Promise<DesiredRemi
         day,
         fire_at: fireAt,
         title: habit.name,
+        style: habit.alert_style,
         body: counted
           ? `Aim: ${habit.target}${habit.unit ? ` ${habit.unit}` : ''} today`
           : 'Tick it off when it’s done.',
@@ -64,4 +65,15 @@ export async function listHabitReminders(db: Db, now: Date): Promise<DesiredRemi
     }
   }
   return out;
+}
+
+/** Whether a habit alarm that went off is still wanted: not done that day, paused or archived. */
+export async function isHabitAlarmLive(db: Db, habitId: string, day: LocalDate): Promise<boolean> {
+  const habit = await getHabit(db, habitId);
+  if (!habit || habit.archived_at || !habit.reminder_time || habit.alert_style !== 'alarm') {
+    return false;
+  }
+  const rules = rulesOf(habit);
+  if (isPaused(rules.pauses, day)) return false;
+  return !isDone((await logsOf(db, habitId)).get(day) ?? 0, rules.target);
 }

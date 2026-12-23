@@ -6,13 +6,14 @@ How to run The Rishav App, its settings, and fixes for problems we've hit.
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| The app | Your iPhone, installed with AltStore Classic | Works with this computer off. See **The installed app** below |
+| The app | Your iPhone, installed with SideStore | Works with this computer off. See **The installed app** below |
 | The app, for testing | Your phone, in Expo Go (dev) | Started from this computer with `npx expo start` |
 | iPhone builds and updates | GitHub Actions (`.github/workflows/`), started by hand | Builds go to the Releases page; updates go through Expo (channel `live`) |
 | Local database | On the phone (`rishav.db`, SQLite) | Created and migrated automatically on launch |
 | Sign-in and cloud data | Supabase (your project) | Schema in `supabase/migrations/`; privacy check in `supabase/tests/rls-check.sql` |
 | Cloud backup | Phone → Supabase tables `projects`, `tasks`, `subtasks`, `task_reminders`, `goals`, `milestones`, `habits`, `habit_logs`, `resolutions`, `resolution_habits`, `people`, `important_dates` | Every change is queued on the phone (`sync_outbox`) and uploaded at start, 1.5 s after changes, on returning to the app and when the connection returns |
-| Reminders | The phone's own notification system | Task reminders, habit reminders (one per due day, 7 days ahead) and birthday/date reminders (9:00 the day before and on the day, next occurrence only) share the nearest 60 slots; rescheduled at start, on returning to the app and after every change |
+| Reminders | The phone's own notification system | Task reminders, habit reminders (one per due day, 7 days ahead) and birthday/date reminders (the day before and on the day, 9:00 unless changed, next occurrence only) share the nearest 60 slots; rescheduled at start, on returning to the app and after every change |
+| Alarms | The iPhone's own alarm system (AlarmKit, iOS 26 or newer), installed app only | Reminders set to **Alarm**. The 20 soonest are set as alarms; the rest wait as notifications until they're among the 20. **Done** opens the app and ticks the task or habit. **Snooze** rings again after 10 minutes without the app, through `patches/react-native-alarm-scheduler+1.1.1.patch` |
 
 ## Settings (`.env`, never committed)
 
@@ -47,15 +48,20 @@ The builds can't see `.env`, so the same values are saved on GitHub: the project
 - The Expo terminal logs `[db] up to date at version N` (or `[db] migrated …`) on launch.
 - Signed out: the app shows only the sign-in screen. Signed in: it opens on Home and Profile shows your email.
 - App lock: on launch, and after more than a minute away, the app is covered until Face ID or the passcode unlocks it.
-- Supabase: running `supabase/tests/rls-check.sql` in the SQL Editor shows 34 × PASS.
+- Supabase: running `supabase/tests/rls-check.sql` in the SQL Editor shows 35 × PASS.
 - Backup: Profile → Backup says "Everything is backed up." Rows appear in Supabase → Table Editor → `tasks`.
 - Reminders: a reminder 2 minutes ahead fires with the app closed.
+- Alarms: a task reminder set to **Alarm**, 2 minutes ahead, rings with the phone locked and on silent. Snooze rings again 10 minutes later; Done ticks the task.
 
 ## The installed app (iPhone)
 
 ### First install
 
-Done on 2026-12-22 with **AltStore Classic** (free, not the EU-only AltStore PAL). SideStore was the first choice, but its VPN app (LocalDevVPN) was removed from the App Store and its installer (iloader) couldn't sign in to Apple (error -29004).
+The app is installed and refreshed with **SideStore** (since 24 December 2026), on the iPhone itself, with its VPN on. If SideStore stops working, **AltStore Classic** (free, not the EU-only AltStore PAL) does the same through this PC, as on 22 December. Use only one of them for this app, always with the same Apple ID.
+
+**With SideStore:** download `TheRishavApp.ipa` in Safari, turn the VPN on, then SideStore → **My Apps** → **+** → choose the file.
+
+**With AltStore Classic, from nothing:**
 
 You need this PC, a cable, Wi-Fi, and an iPhone with a passcode.
 
@@ -72,17 +78,13 @@ From now on, use Expo Go only for testing. Both apps would remind you otherwise:
 
 ### A new build
 
-Do steps 6 and 7 again, over the app that's there. **Don't delete the old app first**: that erases what's on the phone (the cloud backup stays).
+Download the new `.ipa` in Safari and choose it in SideStore (**My Apps** → **+**, VPN on), over the app that's there. **Don't delete the old app first**: that erases what's on the phone (the cloud backup stays).
 
 ### Weekly refresh
 
-A free Apple ID signs apps for 7 days. AltStore renews them through AltServer, so the PC must be on with AltServer running, and the iPhone on the same Wi-Fi (or on the cable).
+A free Apple ID signs apps for 7 days. At least once a week, turn the VPN on and tap **Refresh All** in SideStore → My Apps. The PC isn't needed. Every 5 days leaves some room.
 
-1. In iTunes, tick **Sync with this iPhone over Wi-Fi** for your iPhone. Cancel anything that offers to erase or replace.
-2. In AltStore → Settings, turn on **Background Refresh**.
-3. In Shortcuts → Automation → **Time of Day**, daily at a time the PC is usually on → **Run Immediately** → AltStore's **Refresh All Apps**.
-
-It only has to work once in any 7 days. Before a longer trip, refresh by hand in AltStore → My Apps.
+With AltStore Classic instead: the PC must be on with AltServer and iTunes running, and the iPhone on the cable. Refreshing over Wi-Fi never worked with the Microsoft Store iTunes; Apple's own iTunes download may fix that.
 
 ### Sending a small change
 
@@ -113,7 +115,10 @@ GitHub → Actions → **Send update** → **Run workflow**. Then open the app, 
 | Habit reminders stopped after a long time away | Habit reminders are scheduled 7 days ahead and topped up whenever the app opens | Open the app once; they're rescheduled straight away |
 | A habit reminder came although it's done | It was ticked on another screen while the app was closed, or after the reminder had already fired | Ticking in the app cancels that day's reminder immediately; nothing to fix |
 | Terminal warns "expo-notifications … Push notifications … removed from Expo Go" / "not fully supported in Expo Go" | Expo Go can't do **push** (server-sent) notifications | Harmless: reminders are **local** notifications, which work in Expo Go. Gone in the installed app |
-| The installed app won't open ("no longer available" or it closes at once) | The 7 days ran out | PC on with AltServer running, then AltStore → My Apps → **Refresh All**. If AltStore won't open either, install AltStore again from AltServer. Don't delete The Rishav App |
+| The installed app won't open ("no longer available" or it closes at once) | The 7 days ran out | VPN on, then SideStore → My Apps → **Refresh All**. If SideStore won't open either, install it again the way you did the first time. Don't delete The Rishav App |
+| An alarm arrived as an ordinary notification | Alarms aren't allowed, or it was beyond the 20 soonest and the app hadn't been opened since | iPhone Settings → Apps → The Rishav App → allow alarms, then open the app once |
+| Snooze didn't ring again | The iPhone refused to set the next ring from the locked screen | Open the app: it sets the next ring itself if fewer than 10 minutes have passed. Note it for the next fix |
+| Profile → Backup says the cloud refused a change (mentions `alert_style` or `remind_time`) | The alarm migration hasn't been run in Supabase | Run `supabase/migrations/20261224000001_alert_style.sql` in the SQL Editor, then tap **Back up now** |
 | AltStore says **AltServer could not be found** | The PC isn't announcing itself: AltServer isn't running, Bonjour is missing, or the iPhone is on another network or a VPN | Install Bonjour (see First install), restart AltServer as administrator, turn VPNs off, and allow AltStore under iPhone Settings → Privacy & Security → Local Network. A cable helps |
 | "Untrusted Developer" when opening the app | The iPhone hasn't approved your Apple ID as a developer | Settings → General → VPN & Device Management → your Apple ID → Trust |
 | Apple sign-in fails with **-29004** in iloader or another tool | An Apple-side problem that hit several tools from 21 Dec 2026 | Not your password. Use AltServer. Don't retry many times (it can lock the Apple ID), and never paste "fixes" from comments into PowerShell |

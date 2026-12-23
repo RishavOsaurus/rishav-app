@@ -175,7 +175,7 @@ export function PersonScreen() {
           <View className="flex-1">
             <ThemedText>Reminders</ThemedText>
             <ThemedText variant="footnote" tone="muted">
-              9:00 the day before and on the day
+              The day before and on the day
             </ThemedText>
           </View>
           <Switch

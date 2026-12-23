@@ -7,10 +7,10 @@ import {
   type PersonReminderData,
   type ReminderData,
 } from './scheduler';
+import { SNOOZE_MINUTES } from './snooze';
 
 export const SNOOZE_ACTION = 'snooze';
 export const DONE_ACTION = 'done';
-export const SNOOZE_MINUTES = 10;
 
 /**
  * One-time setup: show reminders even while the app is open, and register

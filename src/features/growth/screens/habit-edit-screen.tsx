@@ -58,6 +58,7 @@ export function HabitEditScreen() {
           unit: habit.unit,
           schedule: parseSchedule(habit.schedule),
           reminder_time: habit.reminder_time,
+          alert_style: habit.alert_style,
         }}
         onSubmit={async (data) => {
           await save.mutateAsync(data);

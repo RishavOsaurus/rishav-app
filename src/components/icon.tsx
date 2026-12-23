@@ -26,6 +26,7 @@ const icons = {
   search: { ios: 'magnifyingglass', android: 'search' },
   repeat: { ios: 'repeat', android: 'repeat' },
   bell: { ios: 'bell', android: 'notifications' },
+  alarm: { ios: 'alarm', android: 'alarm' },
   folder: { ios: 'folder', android: 'folder' },
   trash: { ios: 'trash', android: 'delete' },
   clock: { ios: 'clock', android: 'schedule' },

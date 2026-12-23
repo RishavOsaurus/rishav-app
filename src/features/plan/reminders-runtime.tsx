@@ -6,30 +6,59 @@ import { AppState } from 'react-native';
 
 import { getAppDb } from '@/lib/db/app-db';
 import { notifyLocalChange, onLocalChange } from '@/lib/local-changes';
-import { intentFor, setUpReminderNotifications, SNOOZE_MINUTES } from '@/lib/notifications/actions';
+import { handleAlarmAnswers, onAlarmAnswer } from '@/lib/alarms/answers';
+import type { AlarmInfo } from '@/lib/alarms/plan';
+import { syncAlarms } from '@/lib/alarms/sync';
+import { intentFor, setUpReminderNotifications } from '@/lib/notifications/actions';
 import { syncReminders } from '@/lib/notifications/scheduler';
+import { SNOOZE_MINUTES } from '@/lib/notifications/snooze';
 import { todayLocal } from '@/lib/time';
 import { setCount } from '@/features/growth/data/habit-logs-repo';
-import { listHabitReminders } from '@/features/growth/data/habit-reminders';
+import { isHabitAlarmLive, listHabitReminders } from '@/features/growth/data/habit-reminders';
 import { getHabit } from '@/features/growth/data/habits-repo';
 import { habitHref } from '@/features/growth/routes';
-import { listPersonReminders } from '@/features/people/data/person-reminders';
+import { isPersonAlarmLive, listPersonReminders } from '@/features/people/data/person-reminders';
 import { personHref } from '@/features/people/routes';
 
-import { listFutureReminders, moveReminder } from './data/reminders-repo';
+import { isTaskAlarmLive, listFutureReminders, moveReminder } from './data/reminders-repo';
 import { setTaskDone } from './data/tasks-repo';
 import { PLAN_KEY } from './hooks/use-plan';
 
-const sync = () =>
-  syncReminders(getAppDb(), async (db, now) => [
-    ...(await listFutureReminders(db, now)),
-    ...(await listHabitReminders(db, now)),
-    ...(await listPersonReminders(db, now)),
-  ]);
+const isLive = ({ kind, reminderId, targetId, day }: AlarmInfo) =>
+  kind === 'habit'
+    ? isHabitAlarmLive(getAppDb(), targetId, day ?? '')
+    : kind === 'person'
+      ? isPersonAlarmLive(getAppDb(), reminderId)
+      : isTaskAlarmLive(getAppDb(), reminderId);
+
+const syncPhone = () =>
+  syncReminders(
+    getAppDb(),
+    async (db, now) => [
+      ...(await listFutureReminders(db, now)),
+      ...(await listHabitReminders(db, now)),
+      ...(await listPersonReminders(db, now)),
+    ],
+    undefined,
+    (_db, wanted, now) => syncAlarms(wanted, isLive, now),
+  );
+
+/** Ticks the habit for that day. */
+const finishHabit = async (habitId: string, day: string) => {
+  const habit = await getHabit(getAppDb(), habitId);
+  if (habit) await setCount(getAppDb(), habit.id, day, habit.target, todayLocal());
+};
+
+/** Done on a ringing alarm. A birthday has nothing to tick. */
+async function finishAlarm({ kind, targetId, day }: AlarmInfo): Promise<void> {
+  if (kind === 'task') await setTaskDone(getAppDb(), targetId, true);
+  else if (kind === 'habit') await finishHabit(targetId, day ?? '');
+}
 
 /**
- * Keeps the phone's reminder notifications in step with the tasks, and acts
- * on Snooze, Mark done and taps. Renders nothing; mounted once when signed in.
+ * Keeps the phone's notifications and alarms in step with the tasks, habits
+ * and dates, and acts on Snooze, Done and taps. Renders nothing; mounted once
+ * when signed in.
  */
 export function RemindersRuntime() {
   const queryClient = useQueryClient();
@@ -59,8 +88,7 @@ export function RemindersRuntime() {
         return;
       }
       if (intent.kind === 'habit-done') {
-        const habit = await getHabit(getAppDb(), intent.habitId);
-        if (habit) await setCount(getAppDb(), habit.id, intent.day, habit.target, todayLocal());
+        await finishHabit(intent.habitId, intent.day);
       } else if (intent.kind === 'snooze') {
         await moveReminder(
           getAppDb(),
@@ -74,6 +102,24 @@ export function RemindersRuntime() {
       await queryClient.invalidateQueries({ queryKey: PLAN_KEY });
     };
 
+    // Button presses on alarms come first: setting alarms would lose them.
+    const sync = async () => {
+      let answered = false;
+      try {
+        await handleAlarmAnswers(async (info) => {
+          answered = true;
+          await finishAlarm(info);
+        });
+      } catch (error) {
+        if (__DEV__) console.warn('[alarms]', error);
+      }
+      if (answered) {
+        notifyLocalChange();
+        await queryClient.invalidateQueries({ queryKey: PLAN_KEY });
+      }
+      await syncPhone();
+    };
+
     run(
       setUpReminderNotifications()
         .then(sync)
@@ -83,6 +129,7 @@ export function RemindersRuntime() {
     );
 
     const responses = Notifications.addNotificationResponseReceivedListener((r) => run(act(r)));
+    const answers = onAlarmAnswer(() => run(sync()));
     const changes = onLocalChange(() => run(sync()));
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') run(sync());
@@ -91,6 +138,7 @@ export function RemindersRuntime() {
     return () => {
       active = false;
       responses.remove();
+      answers();
       changes();
       appState.remove();
     };

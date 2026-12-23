@@ -127,7 +127,7 @@ export function TaskViewScreen() {
             : upcoming
                 .map((r) => {
                   const at = new Date(r.fire_at);
-                  return `${relativeDayLabel(toLocalDate(at), today, cal)} at ${timeOf(at)}`;
+                  return `${relativeDayLabel(toLocalDate(at), today, cal)} at ${timeOf(at)}${r.alert_style === 'alarm' ? ' (alarm)' : ''}`;
                 })
                 .join('\n')}
         </Detail>

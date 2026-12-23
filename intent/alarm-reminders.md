@@ -35,7 +35,10 @@ A reminder today is an ordinary notification: it dings once and is easy to miss,
 - **Habit alarms:** Done ticks off today's habit.
 - **Sound:** the phone's default alarm sound.
 
+## Test result (2026-12-22)
+
+**AlarmKit works in the app signed with a free Apple ID.** On the owner's iPhone, installed through AltStore Classic, a test alarm set two minutes ahead went off with its title and a Stop button. Package: `react-native-alarm-scheduler` 1.1.1. Alarm ids must be UUIDs on iOS. It was loud with the phone on silent, and it kept ringing until stopped.
+
 ## Open questions
 
-- **AlarmKit when sideloaded with a free Apple ID: probably works, not proven.** Several developers report that AlarmKit needs no entitlement, only `NSAlarmKitUsageDescription` and the owner's permission. We found nobody reporting an alarm actually ringing on a free-signed build, and Apple's own pages could not be read. So the installed-app round must include a small test alarm on the owner's iPhone before the alarms round is specified.
 - A snooze that shows a countdown reportedly needs a widget extension. Whether an extension uses up one of the free account's 10 weekly App IDs is unknown.

@@ -44,6 +44,7 @@ const columns = (data: HabitData) => ({
   unit: data.unit,
   schedule: JSON.stringify(data.schedule),
   reminder_time: data.reminder_time,
+  alert_style: data.alert_style,
 });
 
 export async function createHabit(db: Db, data: HabitData, now = new Date()): Promise<HabitRow> {

@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 import { BS_FIRST_YEAR, BS_LAST_YEAR, bsToAd } from '@/lib/calendar/bs';
 import type { CalendarKind } from '@/lib/calendar/preference';
-import { isLocalDate, parts, type LocalDate } from '@/lib/time';
+import { alertStyleSchema } from '@/lib/notifications/alert-style';
+import { isLocalDate, isLocalTime, parts, type LocalDate } from '@/lib/time';
 
 import { bsDayExists, isValidAnnualDay } from './annual';
 import { CATEGORIES, DATE_KINDS } from './types';
@@ -14,6 +15,18 @@ const optionalText = (max: number) =>
     .max(max, { error: `Keep this under ${max} characters.` })
     .transform((v) => (v === '' ? null : v))
     .nullable();
+
+/** When a yearly date's reminders arrive, unless the owner picks another time. */
+export const DEFAULT_REMIND_TIME = '09:00';
+
+/** How and when a yearly date reminds. */
+const reminderFields = {
+  alert_style: alertStyleSchema.default('notification'),
+  remind_time: z
+    .string()
+    .refine(isLocalTime, { error: 'Pick a valid time.' })
+    .default(DEFAULT_REMIND_TIME),
+};
 
 /**
  * Day, month and an optional year, in AD or the Nepali calendar (BS). An AD
@@ -83,6 +96,8 @@ export const personInputSchema = (today: LocalDate) =>
       .refine((d) => !isAfter(d, today), { error: 'That birthday is in the future.' })
       .nullable()
       .default(null),
+    /** The birthday's reminder; ignored without a birthday. */
+    birthday_reminder: z.object(reminderFields).optional(),
   });
 
 export type PersonInput = z.input<ReturnType<typeof personInputSchema>>;
@@ -94,6 +109,7 @@ export const dateInputSchema = z
     kind: z.enum(DATE_KINDS).exclude(['birthday']),
     label: optionalText(60).default(null),
     date: annualDateSchema,
+    ...reminderFields,
   })
   .refine((d) => d.kind !== 'custom' || d.label !== null, {
     error: 'Give the date a name.',

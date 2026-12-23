@@ -9,6 +9,7 @@ describe('habitInputSchema', () => {
       unit: null,
       schedule: { kind: 'daily' },
       reminder_time: null,
+      alert_style: 'notification',
     });
   });
 

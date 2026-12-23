@@ -33,12 +33,15 @@ export function DateRow({ date, today, personRemindOff, onPress, onRemind }: Dat
     .filter(Boolean)
     .join(' · ');
 
+  const reminder = `${date.alert_style === 'alarm' ? 'Alarm' : 'Reminder'} at ${date.remind_time}`;
+  const reminds = date.remind === 1 && !personRemindOff;
+
   return (
     <View className="min-h-[60px] flex-row items-center gap-md">
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${detail}`}
+        accessibilityLabel={`${title}, ${detail}${reminds ? `, ${reminder.toLowerCase()}` : ''}`}
         accessibilityHint="Opens it to edit"
         className="flex-1 gap-xs rounded-lg py-sm active:bg-sunken"
       >
@@ -46,6 +49,11 @@ export function DateRow({ date, today, personRemindOff, onPress, onRemind }: Dat
         <ThemedText variant="footnote" tone="muted">
           {detail}
         </ThemedText>
+        {reminds ? (
+          <ThemedText variant="footnote" tone="muted">
+            {reminder}
+          </ThemedText>
+        ) : null}
       </Pressable>
       <Switch
         accessibilityLabel={`Remind me about ${title.toLowerCase()}`}

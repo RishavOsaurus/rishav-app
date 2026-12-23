@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { AlertStyleField } from '@/components/alert-style-field';
 import { ChoicePills } from '@/components/choice-pills';
 import { DateTimeField } from '@/components/date-time-field';
 import { TextField } from '@/components/text-field';
@@ -152,6 +153,17 @@ export function HabitForm({ defaults, submitLabel, onSubmit }: HabitFormProps) {
                     value={fromTime(reminder)}
                     display={reminder}
                     onChange={(d) => field.onChange(toTime(d))}
+                  />
+                  <Controller
+                    control={control}
+                    name="alert_style"
+                    render={({ field: style }) => (
+                      <AlertStyleField
+                        label="How to remind"
+                        value={style.value ?? 'notification'}
+                        onChange={style.onChange}
+                      />
+                    )}
                   />
                   <ThemedText variant="footnote" tone="muted">
                     On the days it’s due. Skipped if you’ve already done it.

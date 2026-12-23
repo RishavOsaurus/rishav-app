@@ -6,7 +6,7 @@ import { isLocalDate } from '@/lib/time';
 
 import { ReminderEditor, type ReminderItem } from '../components/reminder-editor';
 import { TaskForm } from '../components/task-form';
-import { createTask } from '../data/tasks-repo';
+import { createTask, type NewReminder } from '../data/tasks-repo';
 import type { TaskData } from '../domain/schema';
 import { useNotificationAccess } from '../hooks/use-notification-access';
 import { usePlanWrite } from '../hooks/use-plan';
@@ -17,14 +17,17 @@ export function NewTaskScreen() {
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const nextKey = useRef(0);
   const { access, requestIfNeeded } = useNotificationAccess();
-  const create = usePlanWrite((db, a: { data: TaskData; at: Date[] }) =>
-    createTask(db, a.data, new Date(), a.at),
+  const create = usePlanWrite((db, a: { data: TaskData; reminders: NewReminder[] }) =>
+    createTask(db, a.data, new Date(), a.reminders),
   );
 
   const addReminder = (at: Date) => {
     // Ask the first time, while the person is thinking about reminders.
     if (reminders.length === 0 && access !== 'granted') void requestIfNeeded();
-    setReminders((list) => [...list, { key: String(nextKey.current++), at }]);
+    setReminders((list) => [
+      ...list,
+      { key: String(nextKey.current++), at, alert_style: 'notification' },
+    ]);
   };
 
   return (
@@ -45,11 +48,14 @@ export function NewTaskScreen() {
             onChange={(key, at) =>
               setReminders((list) => list.map((r) => (r.key === key ? { ...r, at } : r)))
             }
+            onStyle={(key, alert_style) =>
+              setReminders((list) => list.map((r) => (r.key === key ? { ...r, alert_style } : r)))
+            }
             onRemove={(key) => setReminders((list) => list.filter((r) => r.key !== key))}
           />
         )}
         onSubmit={async (data) => {
-          await create.mutateAsync({ data, at: reminders.map((r) => r.at) });
+          await create.mutateAsync({ data, reminders });
           router.back();
         }}
       />

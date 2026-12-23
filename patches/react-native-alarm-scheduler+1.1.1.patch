@@ -1,0 +1,132 @@
+diff --git a/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerAlarmKitSupport.swift b/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerAlarmKitSupport.swift
+index 9bf6c02..b6f304f 100644
+--- a/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerAlarmKitSupport.swift
++++ b/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerAlarmKitSupport.swift
+@@ -226,6 +226,12 @@ struct AlarmSchedulerSecondaryRecordIntent: LiveActivityIntent {
+       details["occurrenceId"] = resolvedOccurrenceId
+       details["relationship"] = occurrence?["relationship"] as? String ?? "primary"
+     }
++    if let snoozedUntil = await AlarmSchedulerSnoozer.snooze(
++      alarmId: alarmId,
++      ringingId: occurrenceId.isEmpty ? alarmId : occurrenceId
++    ) {
++      details["snoozedUntil"] = snoozedUntil
++    }
+     _ = AlarmSchedulerNativeAlarmStore.recordIntentHandoff(
+       alarmId: alarmId,
+       action: "secondaryOpen",
+@@ -235,6 +241,101 @@ struct AlarmSchedulerSecondaryRecordIntent: LiveActivityIntent {
+   }
+ }
+ 
++/// Patched in by The Rishav App: snoozes natively, so it works with the phone locked and no
++/// JavaScript running. Only alarms whose metadata has `snoozeMinutes` are affected.
++@available(iOS 26.0, *)
++enum AlarmSchedulerSnoozer {
++  private static let storeKey = "alarm_scheduler_store"
++
++  /// Sets the next ring, then stops the current one. Returns when it rings again (epoch ms), or
++  /// nil if nothing was scheduled; the current ring is then left alone.
++  static func snooze(alarmId: String, ringingId: String) async -> Int64? {
++    guard let alarm = storedAlarm(alarmId),
++      let metadata = alarm["metadata"] as? [String: Any],
++      let minutes = (metadata["snoozeMinutes"] as? NSNumber)?.doubleValue, minutes > 0 else {
++      return nil
++    }
++    let options = alarm["occurrenceOptions"] as? [String: Any] ?? [:]
++    let title = options["alertTitle"] as? String ?? alarm["title"] as? String ?? "Alarm"
++    let stopTitle = options["stopButtonTitle"] as? String ?? "Stop"
++    let snoozeTitle = options["secondaryButtonTitle"] as? String ?? "Snooze"
++    let nextId = UUID()
++    let fireDate = Date().addingTimeInterval(minutes * 60)
++
++    let alert = AlarmPresentation.Alert(
++      title: LocalizedStringResource(stringLiteral: title),
++      stopButton: AlarmButton(
++        text: LocalizedStringResource(stringLiteral: stopTitle),
++        textColor: .white,
++        systemImageName: "stop.fill"
++      ),
++      secondaryButton: AlarmButton(
++        text: LocalizedStringResource(stringLiteral: snoozeTitle),
++        textColor: .white,
++        systemImageName: "zzz"
++      ),
++      secondaryButtonBehavior: .custom
++    )
++    let attributes = AlarmAttributes(
++      presentation: AlarmPresentation(alert: alert),
++      metadata: AlarmSchedulerMetadata(alarmId: alarmId, title: title, values: [:]),
++      tintColor: Color.accentColor
++    )
++    do {
++      _ = try await AlarmManager.shared.schedule(
++        id: nextId,
++        configuration: AlarmManager.AlarmConfiguration.alarm(
++          schedule: Alarm.Schedule.fixed(fireDate),
++          attributes: attributes,
++          stopIntent: AlarmSchedulerStopIntent(
++            alarmId: alarmId,
++            behavior: "recordOnly",
++            title: title,
++            hour: 0,
++            minute: 0,
++            weekdays: [],
++            soundName: nil,
++            occurrenceId: nextId.uuidString
++          ),
++          secondaryIntent: AlarmSchedulerSecondaryRecordIntent(
++            alarmId: alarmId,
++            occurrenceId: nextId.uuidString
++          ),
++          sound: .default
++        )
++      )
++    } catch {
++      return nil
++    }
++
++    let snoozedUntil = Int64(fireDate.timeIntervalSince1970 * 1000)
++    // As a retry id, the snoozed ring goes when the app cancels the alarm.
++    AlarmSchedulerNativeAlarmStore.addRetryAlarmId(nextId.uuidString, for: alarmId)
++    AlarmSchedulerNativeAlarmStore.removeRetryAlarmId(ringingId, for: alarmId)
++    saveSnooze(alarmId: alarmId, until: snoozedUntil)
++    if let ringing = UUID(uuidString: ringingId) {
++      try? AlarmManager.shared.stop(id: ringing)
++    }
++    return snoozedUntil
++  }
++
++  private static func storedAlarm(_ id: String) -> [String: Any]? {
++    let store = UserDefaults.standard.dictionary(forKey: storeKey) as? [String: [String: Any]]
++    return store?[id]
++  }
++
++  private static func saveSnooze(alarmId: String, until: Int64) {
++    var store = UserDefaults.standard.dictionary(forKey: storeKey) as? [String: [String: Any]] ?? [:]
++    guard var alarm = store[alarmId] else {
++      return
++    }
++    alarm["snoozedUntil"] = until
++    alarm["timestamp"] = until
++    store[alarmId] = alarm
++    UserDefaults.standard.set(store, forKey: storeKey)
++  }
++}
++
+ @available(iOS 26.0, *)
+ struct AlarmSchedulerBackupScheduleResult {
+   let alarmId: String
+diff --git a/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerModule+Scheduling.swift b/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerModule+Scheduling.swift
+index 2e687a4..4acdff6 100644
+--- a/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerModule+Scheduling.swift
++++ b/node_modules/react-native-alarm-scheduler/ios/AlarmScheduler/AlarmSchedulerModule+Scheduling.swift
+@@ -306,7 +306,7 @@ extension AlarmSchedulerModule {
+       : (alertActionMode == "openAppOnly" ? "Open app" : nil)
+     let secondaryButtonBehavior = normalizeSecondaryButtonBehavior(options?.secondaryButtonBehavior, hasSecondaryButton: secondaryButtonTitle != nil)
+     let secondaryButton = secondaryButtonTitle.map {
+-      AlarmButton(text: LocalizedStringResource(stringLiteral: $0), textColor: .white, systemImageName: "app.badge")
++      AlarmButton(text: LocalizedStringResource(stringLiteral: $0), textColor: .white, systemImageName: options?.secondaryButtonBehavior == "recordOnly" ? "zzz" : "app.badge")
+     }
+     let alertPresentation = makeAlertPresentation(
+       title: alertTitle,

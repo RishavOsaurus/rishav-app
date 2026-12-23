@@ -1,3 +1,4 @@
+import type { AlertStyle } from '@/lib/notifications/alert-style';
 import type { LocalDate, LocalTime } from '@/lib/time';
 
 export type Priority = 0 | 1 | 2 | 3; // none, low, medium, high
@@ -69,6 +70,7 @@ export type ReminderRow = {
   id: string;
   task_id: string;
   fire_at: string; // UTC ISO
+  alert_style: AlertStyle;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

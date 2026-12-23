@@ -55,6 +55,9 @@ export function PersonEditScreen() {
           email: person.email,
           notes: person.notes,
           birthday: b ? { calendar: b.calendar, month: b.month, day: b.day, year: b.year } : null,
+          birthday_reminder: b
+            ? { alert_style: b.alert_style, remind_time: b.remind_time }
+            : undefined,
         }}
         onSubmit={async (data) => {
           await save.mutateAsync(data);

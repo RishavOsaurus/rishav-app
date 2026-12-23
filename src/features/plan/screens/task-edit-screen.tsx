@@ -39,7 +39,13 @@ type Draft = ReminderItem & ReminderDraft;
 
 function EditForm({ task, saved }: { task: TaskRow; saved: ReminderRow[] }) {
   const [drafts, setDrafts] = useState<Draft[]>(() =>
-    saved.map((r) => ({ key: r.id, id: r.id, at: new Date(r.fire_at), touched: false })),
+    saved.map((r) => ({
+      key: r.id,
+      id: r.id,
+      at: new Date(r.fire_at),
+      touched: false,
+      alert_style: r.alert_style,
+    })),
   );
   const nextKey = useRef(0);
   const { access, requestIfNeeded } = useNotificationAccess();
@@ -48,7 +54,7 @@ function EditForm({ task, saved }: { task: TaskRow; saved: ReminderRow[] }) {
       db,
       task.id,
       data,
-      drafts.map(({ id, at, touched }) => ({ id, at, touched })),
+      drafts.map(({ id, at, touched, alert_style }) => ({ id, at, touched, alert_style })),
     ),
   );
   const remove = usePlanWrite((db) => deleteTask(db, task.id));
@@ -89,13 +95,22 @@ function EditForm({ task, saved }: { task: TaskRow; saved: ReminderRow[] }) {
               if (drafts.length === 0 && access !== 'granted') void requestIfNeeded();
               setDrafts((list) => [
                 ...list,
-                { key: `new-${nextKey.current++}`, id: null, at, touched: true },
+                {
+                  key: `new-${nextKey.current++}`,
+                  id: null,
+                  at,
+                  touched: true,
+                  alert_style: 'notification',
+                },
               ]);
             }}
             onChange={(key, at) =>
               setDrafts((list) =>
                 list.map((d) => (d.key === key ? { ...d, at, touched: true } : d)),
               )
+            }
+            onStyle={(key, alert_style) =>
+              setDrafts((list) => list.map((d) => (d.key === key ? { ...d, alert_style } : d)))
             }
             onRemove={(key) => setDrafts((list) => list.filter((d) => d.key !== key))}
           />

@@ -18,7 +18,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.rishavosaurus.rishavapp",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false

@@ -13,9 +13,15 @@ import { useCalendar } from '@/lib/calendar/preference';
 import { todayLocal } from '@/lib/time';
 
 import { AnnualDateField } from '../components/annual-date-field';
+import { DateReminderField } from '../components/date-reminder-field';
 import { addDate, deleteDate, updateDate } from '../data/dates-repo';
 import { startingAnnualDate } from '../domain/annual';
-import { dateInputSchema, type DateData, type DateInput } from '../domain/schema';
+import {
+  dateInputSchema,
+  DEFAULT_REMIND_TIME,
+  type DateData,
+  type DateInput,
+} from '../domain/schema';
 import type { ImportantDateRow } from '../domain/types';
 import { useImportantDate } from '../hooks/use-people';
 
@@ -38,6 +44,7 @@ function DateForm({ personId, existing }: { personId: string; existing: Importan
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<DateInput, unknown, DateData>({
     resolver: zodResolver(dateInputSchema),
@@ -51,14 +58,20 @@ function DateForm({ personId, existing }: { personId: string; existing: Importan
             day: existing.day,
             year: existing.year,
           },
+          alert_style: existing.alert_style,
+          remind_time: existing.remind_time,
         }
       : {
           kind: 'anniversary',
           label: null,
           date: startingAnnualDate(cal, todayLocal()),
+          alert_style: 'notification',
+          remind_time: DEFAULT_REMIND_TIME,
         },
   });
   const kind = useWatch({ control, name: 'kind' });
+  const alertStyle = useWatch({ control, name: 'alert_style' });
+  const remindTime = useWatch({ control, name: 'remind_time' });
 
   const confirmDelete = () =>
     Alert.alert('Delete this date?', 'Its reminders stop too.', [
@@ -123,6 +136,19 @@ function DateForm({ personId, existing }: { personId: string; existing: Importan
                 error={errors.date?.message ?? errors.date?.root?.message}
               />
             )}
+          />
+        </Section>
+
+        <Section title="Reminder">
+          <DateReminderField
+            value={{
+              alert_style: alertStyle ?? 'notification',
+              remind_time: remindTime ?? DEFAULT_REMIND_TIME,
+            }}
+            onChange={(r) => {
+              setValue('alert_style', r.alert_style);
+              setValue('remind_time', r.remind_time);
+            }}
           />
         </Section>
 

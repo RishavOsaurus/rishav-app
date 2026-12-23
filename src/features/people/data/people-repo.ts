@@ -3,7 +3,7 @@ import { newId } from '@/lib/ids';
 import { saveAndQueue } from '@/lib/sync/outbox';
 import { nowIso, todayLocal, type LocalDate } from '@/lib/time';
 
-import { lastContactSchema, type PersonData } from '../domain/schema';
+import { DEFAULT_REMIND_TIME, lastContactSchema, type PersonData } from '../domain/schema';
 import type { AnnualDate, ImportantDateRow, PersonRow } from '../domain/types';
 
 /** A person with their birthday (if any), for lists and the person page. */
@@ -51,7 +51,13 @@ const columns = (data: PersonData) => ({
 type Tx = Db;
 
 /** Adds, changes or removes the person's one birthday row to match the form. */
-async function saveBirthday(tx: Tx, personId: string, input: AnnualDate | null, now: Date) {
+async function saveBirthday(
+  tx: Tx,
+  personId: string,
+  input: AnnualDate | null,
+  reminder: PersonData['birthday_reminder'],
+  now: Date,
+) {
   const birthday = input && { ...input, calendar: input.calendar ?? 'ad' };
   const current = await tx.get<ImportantDateRow>(
     "SELECT * FROM important_dates WHERE person_id = ? AND kind = 'birthday' AND deleted_at IS NULL",
@@ -71,18 +77,21 @@ async function saveBirthday(tx: Tx, personId: string, input: AnnualDate | null, 
     return;
   }
   if (current) {
+    const { alert_style, remind_time } = reminder ?? current;
     if (
       current.calendar === birthday.calendar &&
       current.month === birthday.month &&
       current.day === birthday.day &&
-      current.year === birthday.year
+      current.year === birthday.year &&
+      current.alert_style === alert_style &&
+      current.remind_time === remind_time
     ) {
       return;
     }
     await saveAndQueue(
       tx,
       'important_dates',
-      { ...current, ...birthday, updated_at: at },
+      { ...current, ...birthday, alert_style, remind_time, updated_at: at },
       'update',
       now,
     );
@@ -95,6 +104,8 @@ async function saveBirthday(tx: Tx, personId: string, input: AnnualDate | null, 
     label: null,
     ...birthday,
     remind: 1,
+    alert_style: reminder?.alert_style ?? 'notification',
+    remind_time: reminder?.remind_time ?? DEFAULT_REMIND_TIME,
     created_at: at,
     updated_at: at,
     deleted_at: null,
@@ -115,7 +126,7 @@ export async function createPerson(db: Db, data: PersonData, now = new Date()): 
       deleted_at: null,
     };
     await saveAndQueue(tx, 'people', row, 'insert', now);
-    await saveBirthday(tx, row.id, data.birthday, now);
+    await saveBirthday(tx, row.id, data.birthday, data.birthday_reminder, now);
     return row;
   });
 }
@@ -141,7 +152,9 @@ async function change(
 }
 
 export const updatePerson = (db: Db, id: string, data: PersonData, now = new Date()) =>
-  change(db, id, columns(data), now, (tx) => saveBirthday(tx, id, data.birthday, now));
+  change(db, id, columns(data), now, (tx) =>
+    saveBirthday(tx, id, data.birthday, data.birthday_reminder, now),
+  );
 
 /** Records the last day the owner was in touch: today or a past day. */
 export async function setLastContact(db: Db, id: string, day: LocalDate | null, now = new Date()) {

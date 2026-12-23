@@ -1,3 +1,5 @@
+import type { AlertStyle } from './alert-style';
+
 /** iOS keeps at most 64 pending notifications per app; leave headroom. */
 export const MAX_SCHEDULED = 60;
 
@@ -13,6 +15,8 @@ export type DesiredReminder = {
   title: string;
   /** The line under the title, e.g. "Due Fri 20 Dec, 15:00". */
   body?: string;
+  /** 'alarm' rings until answered, where the phone allows it. Notification by default. */
+  style?: AlertStyle;
 };
 export type ScheduledNotification = { identifier: string; signature: string | null };
 

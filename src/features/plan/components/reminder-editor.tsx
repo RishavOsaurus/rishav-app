@@ -1,11 +1,13 @@
 import { Linking, Pressable, View } from 'react-native';
 
+import { AlertStyleField } from '@/components/alert-style-field';
 import { ChoicePills } from '@/components/choice-pills';
 import { DateField } from '@/components/date-field';
 import { DateTimeField } from '@/components/date-time-field';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { useCalendar } from '@/lib/calendar/preference';
+import type { AlertStyle } from '@/lib/notifications/alert-style';
 import type { NotificationAccess } from '@/lib/notifications/permission';
 import { localDateTimeToIso, todayLocal, toLocalDate } from '@/lib/time';
 import { useTheme } from '@/theme';
@@ -17,7 +19,7 @@ import type { TaskRow } from '../domain/types';
 const pad = (n: number) => String(n).padStart(2, '0');
 export const timeOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export type ReminderItem = { key: string; at: Date };
+export type ReminderItem = { key: string; at: Date; alert_style: AlertStyle };
 
 type ReminderEditorProps = {
   due: Pick<TaskRow, 'due_date' | 'due_time'>;
@@ -25,12 +27,13 @@ type ReminderEditorProps = {
   access: NotificationAccess | null;
   onAdd: (at: Date) => void;
   onChange: (key: string, at: Date) => void;
+  onStyle: (key: string, style: AlertStyle) => void;
   onRemove: (key: string) => void;
 };
 
 /**
  * Reminders for a task, saved or not yet saved: quick choices based on when
- * it's due, exact date and time per reminder, delete.
+ * it's due, exact date and time per reminder, notification or alarm, delete.
  */
 export function ReminderEditor({
   due,
@@ -38,6 +41,7 @@ export function ReminderEditor({
   access,
   onAdd,
   onChange,
+  onStyle,
   onRemove,
 }: ReminderEditorProps) {
   const now = new Date();
@@ -63,6 +67,7 @@ export function ReminderEditor({
           item={item}
           now={now}
           onChange={onChange}
+          onStyle={onStyle}
           onRemove={onRemove}
         />
       ))}
@@ -89,11 +94,13 @@ function ReminderRowView({
   item,
   now,
   onChange,
+  onStyle,
   onRemove,
 }: {
   item: ReminderItem;
   now: Date;
   onChange: (key: string, at: Date) => void;
+  onStyle: (key: string, style: AlertStyle) => void;
   onRemove: (key: string) => void;
 }) {
   const cal = useCalendar();
@@ -123,6 +130,13 @@ function ReminderRowView({
             Already passed
           </ThemedText>
         ) : null}
+        <View className="py-sm">
+          <AlertStyleField
+            label={`How to remind, ${label}`}
+            value={item.alert_style}
+            onChange={(style) => onStyle(item.key, style)}
+          />
+        </View>
       </View>
       <Pressable
         onPress={() => onRemove(item.key)}

@@ -1,5 +1,6 @@
 import type { CalendarKind } from '@/lib/calendar/preference';
-import type { LocalDate } from '@/lib/time';
+import type { AlertStyle } from '@/lib/notifications/alert-style';
+import type { LocalDate, LocalTime } from '@/lib/time';
 
 export const CATEGORIES = ['family', 'friends', 'work', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -49,6 +50,10 @@ export type ImportantDateRow = AnnualDate & {
   /** The name of a custom date ("Name day"); null for birthdays and anniversaries. */
   label: string | null;
   remind: number;
+  /** An alarm rings on the day; the day before is always a notification. */
+  alert_style: AlertStyle;
+  /** The local time its reminders arrive. */
+  remind_time: LocalTime;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

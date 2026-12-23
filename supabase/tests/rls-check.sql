@@ -327,7 +327,7 @@ begin
   -- 29–33. You add a person with a birthday; then another user tries to see,
   -- change, add a date to or take over them. Needs migration
   -- 20261218000001_people_tables.sql. 34: a Nepali (BS) date on day 32
-  -- saves. All rolled back.
+  -- saves. 35: a date set to ring as an alarm saves. All rolled back.
   begin
     perform set_config('request.jwt.claims',
       json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
@@ -343,6 +343,12 @@ begin
       values (gen_random_uuid(), pers_id, 'custom', 'Nepali date', 'bs', 3, 32, now(), now());
     select count(*) into c from public.important_dates where person_id = pers_id and calendar = 'bs' and day = 32;
     bs_check := array['You back up a Nepali date on day 32', '1 rows', c || ' rows'];
+
+    -- 35 (listed last). Needs migration 20261224000001_alert_style.sql.
+    insert into public.important_dates (id, person_id, kind, month, day, alert_style, remind_time, created_at, updated_at)
+      values (gen_random_uuid(), pers_id, 'anniversary', 5, 1, 'alarm', '07:30', now(), now());
+    select count(*) into c from public.important_dates where person_id = pers_id and alert_style = 'alarm' and remind_time = '07:30';
+    bs_check := bs_check || array['You back up a date with an alarm', '1 rows', c || ' rows'];
 
     perform set_config('request.jwt.claims',
       json_build_object('sub', stranger_id, 'role', 'authenticated')::text, true);

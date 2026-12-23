@@ -76,11 +76,6 @@ jest.mock('expo-updates', () => ({
   createdAt: null,
 }));
 
-// Alarms (temporary test button): allowed, and every alarm is recorded.
-jest.mock('react-native-alarm-scheduler', () => ({
-  __esModule: true,
-  default: {
-    requestPermissionsAsync: jest.fn(async () => ({ status: 'authorized' })),
-    scheduleAlarmAsync: jest.fn(async (alarm) => alarm),
-  },
-}));
+// Alarms: an in-memory fake. Jest looks like Expo Go, where alarms are off, so
+// tests about alarms also mock '@/lib/alarms/native' to return it.
+jest.mock('react-native-alarm-scheduler', () => require('./alarms-fake').createAlarmsFake());

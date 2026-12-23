@@ -1,4 +1,5 @@
 import type { CalendarKind } from '@/lib/calendar/preference';
+import type { AlertStyle } from '@/lib/notifications/alert-style';
 import type { LocalDate, LocalTime } from '@/lib/time';
 
 /** When a habit is due. Weekdays use 0 = Sunday … 6 = Saturday, like the rest of the app. */
@@ -20,6 +21,7 @@ export type HabitRow = {
   unit: string | null;
   schedule: string; // JSON HabitSchedule
   reminder_time: LocalTime | null;
+  alert_style: AlertStyle;
   pauses: string; // JSON Pause[]
   archived_at: string | null;
   position: number;

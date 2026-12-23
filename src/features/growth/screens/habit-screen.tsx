@@ -96,7 +96,9 @@ export function HabitScreen() {
           {[
             scheduleLabel(rules.schedule),
             counted ? `${habit.target}${unit} a day` : null,
-            habit.reminder_time ? `reminder at ${habit.reminder_time}` : null,
+            habit.reminder_time
+              ? `${habit.alert_style === 'alarm' ? 'alarm' : 'reminder'} at ${habit.reminder_time}`
+              : null,
           ]
             .filter(Boolean)
             .join(' · ')}

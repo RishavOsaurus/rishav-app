@@ -30,6 +30,7 @@ describe('habit reminders', () => {
     expect(out[0]).toEqual({
       id: `habit-${h.id}-2026-12-16`,
       kind: 'habit',
+      style: 'notification',
       task_id: h.id,
       day: '2026-12-16',
       fire_at: localDateTimeToIso('2026-12-16', '21:00'),

@@ -43,6 +43,8 @@ export async function addDate(
       label: data.label,
       ...data.date,
       remind: 1,
+      alert_style: data.alert_style,
+      remind_time: data.remind_time,
       created_at: at,
       updated_at: at,
       deleted_at: null,
@@ -66,7 +68,18 @@ async function change(db: Db, id: string, patch: Partial<ImportantDateRow>, now:
 }
 
 export const updateDate = (db: Db, id: string, data: DateData, now = new Date()) =>
-  change(db, id, { kind: data.kind, label: data.label, ...data.date }, now);
+  change(
+    db,
+    id,
+    {
+      kind: data.kind,
+      label: data.label,
+      ...data.date,
+      alert_style: data.alert_style,
+      remind_time: data.remind_time,
+    },
+    now,
+  );
 
 export const setDateRemind = (db: Db, id: string, on: boolean, now = new Date()) =>
   change(db, id, { remind: on ? 1 : 0 }, now);

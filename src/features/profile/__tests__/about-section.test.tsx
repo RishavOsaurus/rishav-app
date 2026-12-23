@@ -1,5 +1,4 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import AlarmScheduler from 'react-native-alarm-scheduler';
+import { renderRouter, screen } from 'expo-router/testing-library';
 
 import { runningApp } from '../running-app';
 
@@ -17,8 +16,6 @@ jest.mock('expo-font', () => ({
   useFonts: () => [true, null],
 }));
 
-const scheduler = jest.mocked(AlarmScheduler);
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(runningApp).mockReturnValue(installed);
@@ -31,43 +28,9 @@ describe('About in Profile', () => {
     expect(screen.getByText('As installed, no updates since.')).toBeOnTheScreen();
   });
 
-  it('hides the alarm test in Expo Go, where alarms cannot ring', async () => {
+  it('says when it is only running in Expo Go', async () => {
     jest.mocked(runningApp).mockReturnValue({ ...installed, inExpoGo: true });
     await renderRouter('./src/app', { initialUrl: '/profile' });
     expect(await screen.findByText('Running in Expo Go, for testing.')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Test alarm in 2 minutes' })).toBeNull();
-  });
-
-  it('sets one test alarm about two minutes ahead', async () => {
-    await renderRouter('./src/app', { initialUrl: '/profile' });
-    const before = Date.now();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Test alarm in 2 minutes' }));
-    expect(await screen.findByText(/^Alarm set for /)).toBeOnTheScreen();
-    expect(scheduler.scheduleAlarmAsync).toHaveBeenCalledTimes(1);
-    const { timestamp } = scheduler.scheduleAlarmAsync.mock.calls[0][0];
-    expect(timestamp! - before).toBeGreaterThanOrEqual(120_000);
-    expect(timestamp! - before).toBeLessThan(150_000);
-  });
-
-  it('gives the alarm a UUID, the only kind of id the iPhone accepts', async () => {
-    await renderRouter('./src/app', { initialUrl: '/profile' });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Test alarm in 2 minutes' }));
-    expect(await screen.findByText(/^Alarm set for /)).toBeOnTheScreen();
-    expect(scheduler.scheduleAlarmAsync.mock.calls[0][0].id).toMatch(
-      /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
-    );
-  });
-
-  it('says so when the phone refuses alarms', async () => {
-    scheduler.requestPermissionsAsync.mockResolvedValueOnce({
-      platform: 'ios',
-      status: 'denied',
-      canScheduleExactAlarms: false,
-      canOpenSettings: true,
-    });
-    await renderRouter('./src/app', { initialUrl: '/profile' });
-    await fireEvent.press(await screen.findByRole('button', { name: 'Test alarm in 2 minutes' }));
-    expect(await screen.findByText("The phone didn't allow alarms (denied).")).toBeOnTheScreen();
-    expect(scheduler.scheduleAlarmAsync).not.toHaveBeenCalled();
   });
 });

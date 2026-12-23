@@ -30,6 +30,15 @@ export type PersonReminderData = {
 /** Where the reminders that should exist come from (the Plan repository). */
 export type ReminderSource = (db: Db, now: Date) => Promise<DesiredReminder[]>;
 
+/** Sets the phone's alarms and returns the ids of the reminders that got one. */
+export type AlarmSetter = (
+  db: Db,
+  wanted: readonly DesiredReminder[],
+  now: Date,
+) => Promise<Set<string>>;
+
+const noAlarms: AlarmSetter = async () => new Set();
+
 let running: Promise<void> | null = null;
 let again = false;
 
@@ -41,6 +50,7 @@ export function syncReminders(
   db: Db,
   source: ReminderSource,
   now: () => Date = () => new Date(),
+  setAlarms: AlarmSetter = noAlarms,
 ): Promise<void> {
   if (running) {
     again = true;
@@ -50,7 +60,7 @@ export function syncReminders(
     try {
       do {
         again = false;
-        await syncOnce(db, source, now());
+        await syncOnce(db, source, now(), setAlarms);
       } while (again);
     } finally {
       running = null;
@@ -59,14 +69,31 @@ export function syncReminders(
   return running;
 }
 
-async function syncOnce(db: Db, source: ReminderSource, now: Date): Promise<void> {
+async function syncOnce(
+  db: Db,
+  source: ReminderSource,
+  now: Date,
+  setAlarms: AlarmSetter,
+): Promise<void> {
+  const all = await source(db, now);
+  // Alarms have their own permission, so they come before the notification check.
+  const ringing = await setAlarms(
+    db,
+    all.filter((r) => r.style === 'alarm'),
+    now,
+  ).catch((error) => {
+    if (__DEV__) console.warn('[alarms]', error);
+    return new Set<string>();
+  });
+
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) {
     if (__DEV__) console.log(`[reminders] not scheduling: notifications are ${permission.status}`);
     return;
   }
 
-  const desired = await source(db, now);
+  // An alarm the phone couldn't set still arrives, as a notification.
+  const desired = all.filter((r) => !ringing.has(r.id));
   const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).map((n) => {
     const data = n.content.data as Partial<ReminderData> | undefined;
     return {

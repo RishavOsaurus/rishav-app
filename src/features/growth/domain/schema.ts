@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { alertStyleSchema } from '@/lib/notifications/alert-style';
 import { isLocalDate, isLocalTime } from '@/lib/time';
 
 const localDate = z.string().refine(isLocalDate, { error: 'Pick a valid date.' });
@@ -50,6 +51,7 @@ export const habitInputSchema = z
     unit: optionalText(20).default(null),
     schedule: habitScheduleSchema.default({ kind: 'daily' }),
     reminder_time: localTime.nullable().default(null),
+    alert_style: alertStyleSchema.default('notification'),
   })
   .transform((h) => (h.target === 1 ? { ...h, unit: null } : h));
 

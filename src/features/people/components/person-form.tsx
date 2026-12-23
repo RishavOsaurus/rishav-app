@@ -14,9 +14,15 @@ import { useToday } from '@/lib/use-today';
 
 import { startingAnnualDate } from '../domain/annual';
 import type { ContactFormValues } from '../domain/contact-map';
-import { personInputSchema, type PersonData, type PersonInput } from '../domain/schema';
+import {
+  DEFAULT_REMIND_TIME,
+  personInputSchema,
+  type PersonData,
+  type PersonInput,
+} from '../domain/schema';
 import { CATEGORIES, CATEGORY_LABELS } from '../domain/types';
 import { AnnualDateField } from './annual-date-field';
+import { DateReminderField } from './date-reminder-field';
 
 type PersonFormProps = {
   defaults: PersonInput;
@@ -130,6 +136,19 @@ export function PersonForm({ defaults, submitLabel, onSubmit, pickContact }: Per
                   value={{ ...field.value, year: field.value.year ?? null }}
                   onChange={field.onChange}
                   error={errors.birthday?.message ?? errors.birthday?.root?.message}
+                />
+                <Controller
+                  control={control}
+                  name="birthday_reminder"
+                  render={({ field: reminder }) => (
+                    <DateReminderField
+                      value={{
+                        alert_style: reminder.value?.alert_style ?? 'notification',
+                        remind_time: reminder.value?.remind_time ?? DEFAULT_REMIND_TIME,
+                      }}
+                      onChange={reminder.onChange}
+                    />
+                  )}
                 />
                 <Button
                   title="Remove birthday"

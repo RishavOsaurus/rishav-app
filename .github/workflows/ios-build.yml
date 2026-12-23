@@ -1,6 +1,6 @@
 # Builds the iPhone app on a GitHub Mac and puts the .ipa on the Releases page.
 # Started by hand: Actions -> Build iPhone app -> Run workflow.
-# The app is not signed here. AltStore signs it with the owner's free Apple ID.
+# The app is not signed here. SideStore signs it with the owner's free Apple ID.
 name: Build iPhone app
 
 on:
@@ -71,4 +71,4 @@ jobs:
             "$RUNNER_TEMP/TheRishavApp.ipa" "$RUNNER_TEMP/fingerprint.txt" \
             --target "$GITHUB_SHA" --latest \
             --title "The Rishav App $version for iPhone (build run ${{ github.run_number }})" \
-            --notes "Unsigned iPhone app. Install it with AltStore; see RUNBOOK.md."
+            --notes "Unsigned iPhone app. Install it with SideStore; see RUNBOOK.md."
