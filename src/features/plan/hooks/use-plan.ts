@@ -9,6 +9,7 @@ import { getProject, listProjects } from '../data/projects-repo';
 import { listReminders } from '../data/reminders-repo';
 import { listSubtasks } from '../data/subtasks-repo';
 import {
+  doneTaskCountsByDay,
   getTask,
   listCompletedTasks,
   listDoneOn,
@@ -44,6 +45,8 @@ export const useDoneOn = (date: LocalDate) =>
   usePlanQuery(['done-on', date], (db) => listDoneOn(db, date));
 export const useMonthCounts = (from: LocalDate, to: LocalDate) =>
   usePlanQuery(['month', from, to], (db) => openTaskCountsByDay(db, from, to));
+export const useMonthDone = (from: LocalDate, to: LocalDate) =>
+  usePlanQuery(['month-done', from, to], (db) => doneTaskCountsByDay(db, from, to));
 export const useTaskSearch = (filters: TaskFilters) =>
   usePlanQuery(['search', filters], (db) => searchTasks(db, filters));
 

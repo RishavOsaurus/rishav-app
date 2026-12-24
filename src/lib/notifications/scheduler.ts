@@ -27,6 +27,14 @@ export type PersonReminderData = {
   signature: string;
 };
 
+/** A bill, debt or document: no buttons; a tap opens its page. */
+export type LinkReminderData = {
+  kind: 'link';
+  page: string;
+  reminderId: string;
+  signature: string;
+};
+
 /** Where the reminders that should exist come from (the Plan repository). */
 export type ReminderSource = (db: Db, now: Date) => Promise<DesiredReminder[]>;
 
@@ -105,7 +113,7 @@ async function syncOnce(
 
   for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
   for (const r of schedule) {
-    const data: ReminderData | HabitReminderData | PersonReminderData =
+    const data: ReminderData | HabitReminderData | PersonReminderData | LinkReminderData =
       r.kind === 'habit'
         ? {
             kind: 'habit',
@@ -116,9 +124,15 @@ async function syncOnce(
           }
         : r.kind === 'person'
           ? { kind: 'person', personId: r.task_id, reminderId: r.id, signature: signatureOf(r) }
-          : { taskId: r.task_id, reminderId: r.id, signature: signatureOf(r) };
+          : r.kind === 'link'
+            ? { kind: 'link', page: r.task_id, reminderId: r.id, signature: signatureOf(r) }
+            : { taskId: r.task_id, reminderId: r.id, signature: signatureOf(r) };
     const category =
-      r.kind === 'habit' ? HABIT_CATEGORY : r.kind === 'person' ? undefined : REMINDER_CATEGORY;
+      r.kind === 'habit'
+        ? HABIT_CATEGORY
+        : r.kind === 'person' || r.kind === 'link'
+          ? undefined
+          : REMINDER_CATEGORY;
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,
       content: {

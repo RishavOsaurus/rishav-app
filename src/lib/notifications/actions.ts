@@ -4,10 +4,20 @@ import {
   HABIT_CATEGORY,
   REMINDER_CATEGORY,
   type HabitReminderData,
+  type LinkReminderData,
   type PersonReminderData,
   type ReminderData,
 } from './scheduler';
 import { SNOOZE_MINUTES } from './snooze';
+
+/** The pages a 'link' reminder may open; anything else is ignored. */
+export type LinkPage = { on: 'bill' | 'debt' | 'document'; id: string };
+export function readLinkPage(page: unknown): LinkPage | null {
+  const match = /^(bill|debt|document)\/([0-9a-f-]{36})$/.exec(
+    typeof page === 'string' ? page : '',
+  );
+  return match ? { on: match[1] as LinkPage['on'], id: match[2] } : null;
+}
 
 export const SNOOZE_ACTION = 'snooze';
 export const DONE_ACTION = 'done';
@@ -44,7 +54,8 @@ export type ReminderIntent =
   | { kind: 'done'; taskId: string }
   | { kind: 'open-habit'; habitId: string }
   | { kind: 'habit-done'; habitId: string; day: string }
-  | { kind: 'open-person'; personId: string };
+  | { kind: 'open-person'; personId: string }
+  | { kind: 'open-link'; page: LinkPage };
 
 const handled = new Set<string>();
 
@@ -62,6 +73,13 @@ export function intentFor(response: Notifications.NotificationResponse): Reminde
     if (typeof person.personId !== 'string') return null;
     handled.add(key);
     return { kind: 'open-person', personId: person.personId };
+  }
+  const link = content.data as Partial<LinkReminderData> | undefined;
+  if (link?.kind === 'link') {
+    const page = readLinkPage(link.page);
+    if (!page) return null;
+    handled.add(key);
+    return { kind: 'open-link', page };
   }
   const habit = content.data as Partial<HabitReminderData> | undefined;
   if (habit?.kind === 'habit') {

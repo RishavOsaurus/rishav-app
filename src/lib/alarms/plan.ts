@@ -1,4 +1,4 @@
-import type { DesiredReminder } from '@/lib/notifications/reconcile';
+import type { DesiredReminder, ReminderKind } from '@/lib/notifications/reconcile';
 
 import { alarmIdFor } from './alarm-id';
 
@@ -10,8 +10,8 @@ const KEEP_FIRED_MS = 24 * 60 * 60_000;
 /** What an alarm carries, so it can be recognised and answered later. */
 export type AlarmInfo = {
   reminderId: string;
-  kind: 'task' | 'habit' | 'person';
-  /** The task's, habit's or person's id. */
+  kind: ReminderKind;
+  /** The task's, habit's or person's id, or a link's page. */
   targetId: string;
   /** For a habit: the day it's for. */
   day?: string;

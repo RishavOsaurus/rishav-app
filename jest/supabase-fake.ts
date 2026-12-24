@@ -99,7 +99,29 @@ const from = (name: string) => ({
   },
 });
 
-const client = { auth, from };
+/** The private bucket: paths only. `failTableCalls` stands for no connection here too. */
+const stored = new Set<string>();
+const storage = {
+  from: () => ({
+    upload: async (path: string) => {
+      const error = takeError();
+      if (!error) stored.add(path);
+      return { data: null, error };
+    },
+    remove: async (paths: string[]) => {
+      const error = takeError();
+      if (!error) paths.forEach((p) => stored.delete(p));
+      return { data: null, error };
+    },
+    createSignedUrl: async (path: string, seconds: number) => {
+      const error = takeError();
+      const signedUrl = `https://files.example/${path}?for=${seconds}`;
+      return { data: error ? null : { signedUrl }, error };
+    },
+  }),
+};
+
+const client = { auth, from, storage };
 
 export const supabaseFake = {
   auth,
@@ -109,11 +131,14 @@ export const supabaseFake = {
     nextFailure = null;
     listeners.clear();
     tables.clear();
+    stored.clear();
     tableError = null;
     Object.values(auth).forEach((fn) => fn.mockClear());
   },
   /** Rows the app has backed up to a table. */
   rows: (name: string) => [...tableRows(name).values()],
+  /** The files in the private bucket. */
+  files: () => [...stored],
   /** Put rows in the cloud, as if backed up from another install. */
   seed: (name: string, rows: Row[]) =>
     rows.forEach((row) => tableRows(name).set(row.id, { ...row })),

@@ -6,6 +6,10 @@ import { createGrowthTables } from './0003-create-growth-tables';
 import { createPeopleTables } from './0004-create-people-tables';
 import { addCalendarColumns } from './0005-add-calendar-columns';
 import { addAlertStyle } from './0006-add-alert-style';
+import { createMoneyTables } from './0007-create-money-tables';
+import { createDocumentTables } from './0008-create-document-tables';
+import { createMoneyPlanningTables } from './0009-create-money-planning-tables';
+import { createVaultTables } from './0010-create-vault-tables';
 
 /**
  * Every local schema migration, in order. Add new ones at the end with the
@@ -18,4 +22,8 @@ export const migrations: readonly Migration[] = [
   createPeopleTables,
   addCalendarColumns,
   addAlertStyle,
+  createMoneyTables,
+  createDocumentTables,
+  createMoneyPlanningTables,
+  createVaultTables,
 ];

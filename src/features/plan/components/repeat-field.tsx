@@ -25,9 +25,11 @@ type RepeatFieldProps = {
   /** The due date; repeating needs one, so choosing a repeat fills in today. */
   dueDate: LocalDate | null;
   onChange: (rule: RecurrenceRule | null) => void;
+  /** Always repeats (a bill): no "Never", and no note about ticking off. */
+  required?: boolean;
 };
 
-export function RepeatField({ rule, dueDate, onChange }: RepeatFieldProps) {
+export function RepeatField({ rule, dueDate, onChange, required = false }: RepeatFieldProps) {
   const cal = useCalendar();
   const kind: Kind = rule?.kind ?? 'never';
 
@@ -76,7 +78,7 @@ export function RepeatField({ rule, dueDate, onChange }: RepeatFieldProps) {
         value={kind}
         onChange={choose}
         choices={[
-          { value: 'never', label: 'Never' },
+          ...(required ? [] : [{ value: 'never', label: 'Never' } as const]),
           { value: 'daily', label: 'Daily' },
           { value: 'weekly', label: 'Weekly' },
           { value: 'monthly', label: 'Monthly' },
@@ -139,7 +141,9 @@ export function RepeatField({ rule, dueDate, onChange }: RepeatFieldProps) {
             </View>
           ) : null}
           <ThemedText variant="footnote" tone="muted">
-            {`${describeRecurrence(rule)}. Ticking it off creates the next one.`}
+            {required
+              ? `${describeRecurrence(rule)}.`
+              : `${describeRecurrence(rule)}. Ticking it off creates the next one.`}
           </ThemedText>
         </>
       ) : null}

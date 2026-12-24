@@ -17,6 +17,24 @@ import { ThemedText } from './themed-text';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+/** What a day holds, for its dots and what VoiceOver says. */
+export type DayMarks = {
+  open?: number;
+  done?: number;
+  /** Names of people with a birthday or other date that day. */
+  people?: string[];
+  /** Public holidays; the number is red when it's a day off for everyone. */
+  holidays?: string[];
+  dayOff?: boolean;
+};
+
+const spokenMarks = ({ open = 0, done = 0, people = [], holidays = [] }: DayMarks) => [
+  ...holidays,
+  ...people,
+  done > 0 ? `${done} done` : null,
+  open === 0 ? null : open === 1 ? '1 task' : `${open} tasks`,
+];
+
 type CalendarGridProps = {
   /** The month shown, in its own calendar (BS or AD). */
   month: MonthRef;
@@ -24,15 +42,15 @@ type CalendarGridProps = {
   selected: LocalDate | null;
   onSelect: (date: LocalDate) => void;
   onMonthChange: (month: MonthRef) => void;
-  /** Open tasks per day, for the dots. */
-  counts?: Record<LocalDate, number>;
+  /** What each day holds; days without an entry are plain. */
+  marks?: Record<LocalDate, DayMarks>;
   /** Days that can't be chosen (e.g. after today for "last in touch"). */
   isDisabled?: (date: LocalDate) => boolean;
 };
 
 /**
  * A Monday-first month in either calendar. Cells stay quiet (the day's number
- * and a task dot); the other calendar shows as the span under the title, and
+ * and up to three dots); the other calendar shows as the span under the title, and
  * VoiceOver reads both dates for every day.
  */
 export function CalendarGrid({
@@ -41,7 +59,7 @@ export function CalendarGrid({
   selected,
   onSelect,
   onMonthChange,
-  counts = {},
+  marks = {},
   isDisabled,
 }: CalendarGridProps) {
   const days = monthGridDays(month);
@@ -107,7 +125,12 @@ export function CalendarGrid({
               const isSelected = date === selected;
               const isToday = date === today;
               const disabled = isDisabled?.(date) ?? false;
-              const n = counts[date] ?? 0;
+              const day = marks[date] ?? {};
+              const dots = [
+                day.open ? 'bg-warm' : null,
+                day.people?.length ? 'bg-accent' : null,
+                day.done ? 'bg-ink-faint' : null,
+              ].filter((c) => c !== null);
               return (
                 <Pressable
                   key={date}
@@ -117,7 +140,7 @@ export function CalendarGrid({
                   accessibilityLabel={[
                     spokenDate(date, month.cal),
                     isToday ? 'today' : null,
-                    n === 0 ? null : n === 1 ? '1 task' : `${n} tasks`,
+                    ...spokenMarks(day),
                   ]
                     .filter(Boolean)
                     .join(', ')}
@@ -132,15 +155,25 @@ export function CalendarGrid({
                     <ThemedText
                       variant="subhead"
                       weight={isSelected || isToday ? 'semibold' : 'regular'}
-                      tone={isSelected ? 'on-accent' : shown ? 'default' : 'faint'}
+                      tone={
+                        isSelected
+                          ? 'on-accent'
+                          : !shown
+                            ? 'faint'
+                            : day.dayOff
+                              ? 'danger'
+                              : 'default'
+                      }
                       maxFontSizeMultiplier={1.6}
                     >
                       {String(dayNumber(date, month.cal))}
                     </ThemedText>
                   </View>
-                  <View
-                    className={`mt-[3px] h-[5px] w-[5px] rounded-full ${n > 0 ? 'bg-warm' : ''}`}
-                  />
+                  <View className="mt-[3px] h-[5px] flex-row gap-[3px]">
+                    {dots.map((color) => (
+                      <View key={color} className={`h-[5px] w-[5px] rounded-full ${color}`} />
+                    ))}
+                  </View>
                 </Pressable>
               );
             })}

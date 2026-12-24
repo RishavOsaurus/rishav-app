@@ -1,3 +1,4 @@
+import { REMINDER_KINDS } from '@/lib/notifications/reconcile';
 import { SNOOZE_MINUTES } from '@/lib/notifications/snooze';
 
 import { alarmIdFor } from './alarm-id';
@@ -9,7 +10,7 @@ type Stored = Awaited<ReturnType<AlarmModule['getScheduledAlarmsAsync']>>[number
   snoozedUntil?: number;
 };
 
-const KINDS = ['task', 'habit', 'person'];
+const KINDS: readonly string[] = REMINDER_KINDS;
 
 function readInfo(metadata: Stored['metadata']): AlarmInfo | null {
   const { reminderId, kind, targetId, day, fireAt, title } = metadata ?? {};

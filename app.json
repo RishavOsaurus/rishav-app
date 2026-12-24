@@ -18,7 +18,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.rishavosaurus.rishavapp",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -73,6 +73,15 @@
         "react-native-alarm-scheduler",
         {
           "alarmKitUsageDescription": "Lets the app ring an alarm at the time you choose."
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Lets you add a photo you choose to your documents.",
+          "cameraPermission": "Lets you take a photo of a document to keep it in the app.",
+          "microphonePermission": false
         }
       ]
     ],

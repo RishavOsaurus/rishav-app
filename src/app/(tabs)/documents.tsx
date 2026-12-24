@@ -1,3 +1,3 @@
-import { DocumentsScreen } from '@/features/documents/documents-screen';
+import { DocumentsScreen } from '@/features/documents/screens/documents-screen';
 
 export default DocumentsScreen;

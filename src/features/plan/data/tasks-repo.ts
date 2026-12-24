@@ -8,6 +8,7 @@ import {
   localDateTimeToIso,
   nowIso,
   todayLocal,
+  toLocalDate,
   type LocalDate,
 } from '@/lib/time';
 
@@ -84,6 +85,28 @@ export async function openTaskCountsByDay(
     [from, to],
   );
   return Object.fromEntries(rows.map((r) => [r.due_date, r.n]));
+}
+
+/** Finished-task counts per day, matching `listDoneOn`: the due day and the day ticked off. */
+export async function doneTaskCountsByDay(
+  db: Db,
+  from: LocalDate,
+  to: LocalDate,
+): Promise<Record<LocalDate, number>> {
+  const rows = await db.all<{ due_date: LocalDate | null; completed_at: string }>(
+    `SELECT due_date, completed_at FROM tasks
+     WHERE deleted_at IS NULL AND completed_at IS NOT NULL
+       AND (due_date BETWEEN ? AND ? OR (completed_at >= ? AND completed_at < ?))`,
+    [from, to, localDateTimeToIso(from, '00:00'), localDateTimeToIso(addDays(to, 1), '00:00')],
+  );
+  const counts: Record<LocalDate, number> = {};
+  for (const row of rows) {
+    const days = new Set([row.due_date, toLocalDate(new Date(row.completed_at))]);
+    for (const day of days) {
+      if (day !== null && day >= from && day <= to) counts[day] = (counts[day] ?? 0) + 1;
+    }
+  }
+  return counts;
 }
 
 export type TaskFilters = {

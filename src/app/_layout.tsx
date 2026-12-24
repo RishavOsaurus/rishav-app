@@ -61,6 +61,8 @@ function ThemedNavigator() {
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+            <Stack.Screen name="search" options={{ title: 'Search' }} />
+            <Stack.Screen name="home-blocks" options={{ title: 'What Home shows' }} />
             <Stack.Screen name="task/new" options={{ title: 'New task', presentation: 'modal' }} />
             <Stack.Screen name="task/[id]/index" options={{ title: '' }} />
             <Stack.Screen
@@ -113,6 +115,100 @@ function ThemedNavigator() {
             <Stack.Screen
               name="person/[id]/date"
               options={{ title: 'New date', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="transaction/new"
+              options={{ title: 'Add money', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="transaction/[id]"
+              options={{ title: 'Edit', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="account/new"
+              options={{ title: 'New account', presentation: 'modal' }}
+            />
+            <Stack.Screen name="account/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="account/[id]/edit"
+              options={{ title: 'Edit account', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/all" options={{ title: 'All transactions' }} />
+            <Stack.Screen name="money/categories" options={{ title: 'Your categories' }} />
+            <Stack.Screen
+              name="money/category"
+              options={{ title: 'New category', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/bills" options={{ title: 'Bills' }} />
+            <Stack.Screen name="bill/new" options={{ title: 'New bill', presentation: 'modal' }} />
+            <Stack.Screen name="bill/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="bill/[id]/edit"
+              options={{ title: 'Edit bill', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/debts" options={{ title: 'Owed and lent' }} />
+            <Stack.Screen name="debt/new" options={{ title: 'New debt', presentation: 'modal' }} />
+            <Stack.Screen name="debt/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="debt/[id]/edit"
+              options={{ title: 'Edit debt', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="debt/[id]/repay"
+              options={{ title: 'Paid back', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/savings" options={{ title: 'Savings' }} />
+            <Stack.Screen
+              name="saving/new"
+              options={{ title: 'New savings goal', presentation: 'modal' }}
+            />
+            <Stack.Screen name="saving/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="saving/[id]/edit"
+              options={{ title: 'Edit savings goal', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/budgets" options={{ title: 'Budgets' }} />
+            <Stack.Screen
+              name="money/budget"
+              options={{ title: 'New budget', presentation: 'modal' }}
+            />
+            <Stack.Screen name="money/reports" options={{ title: 'Reports' }} />
+            <Stack.Screen name="document/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="document/new"
+              options={{ title: 'New document', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="document/[id]/edit"
+              options={{ title: 'Edit document', presentation: 'modal' }}
+            />
+            <Stack.Screen name="document/trash" options={{ title: 'Trash' }} />
+            <Stack.Screen name="folder/[id]" options={{ title: '' }} />
+            <Stack.Screen
+              name="folder/form"
+              options={{ title: 'New folder', presentation: 'modal' }}
+            />
+            <Stack.Screen name="note/[id]/index" options={{ title: '' }} />
+            <Stack.Screen name="note/new" options={{ title: 'New note' }} />
+            <Stack.Screen name="note/[id]/edit" options={{ title: 'Edit note' }} />
+            <Stack.Screen name="journal/[id]/index" options={{ title: '' }} />
+            <Stack.Screen name="journal/new" options={{ title: 'New entry' }} />
+            <Stack.Screen name="journal/[id]/edit" options={{ title: 'Edit entry' }} />
+            <Stack.Screen name="memory/[id]/index" options={{ title: '' }} />
+            <Stack.Screen name="memory/new" options={{ title: 'New memory' }} />
+            <Stack.Screen name="memory/[id]/edit" options={{ title: 'Edit memory' }} />
+            <Stack.Screen name="bookmark/[id]/index" options={{ title: '' }} />
+            <Stack.Screen
+              name="bookmark/new"
+              options={{ title: 'New bookmark', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="bookmark/[id]/edit"
+              options={{ title: 'Edit bookmark', presentation: 'modal' }}
+            />
+            <Stack.Screen
+              name="collection"
+              options={{ title: 'Collection', presentation: 'modal' }}
             />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>

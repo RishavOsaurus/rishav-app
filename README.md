@@ -2,7 +2,15 @@
 
 A private personal app for Android and iOS that brings tasks, goals, habits, money, documents, notes and journal together in one place. It's built for one owner. The full product spec is in [`docs/initial_docs.md`](docs/initial_docs.md).
 
-> **Status:** Phase 1 (foundation), 2a (tasks), 2b (goals, resolutions, habits) and 2c (people and birthdays) built. The Plan tab has tasks with steps, repeats, priorities and phone reminders, projects, Today / Upcoming / Calendar views and search; habits with schedules, counts, streaks, a 12-week grid and daily reminders; goals with steps or a number; yearly resolutions and a year review. People keeps the people who matter with their birthdays, anniversaries and other dates, reminding you the day before and on the day. Any reminder can be an alarm that rings until you answer it (installed iPhone app). Home shows today's tasks and habits, this month's goals and upcoming birthdays. Everything works offline and is backed up to Supabase, with restore on a new phone. Money, documents and the vault come later.
+> **Status:** every part of the spec is built except the deferred list (§16) and an Android build.
+
+- **Home:** your day at a glance. Hide or reorder its blocks, add things in one tap, and search everything.
+- **Plan:** tasks with steps, repeats, priorities and reminders; projects; a calendar with Nepali public holidays, birthdays and finished tasks; habits with streaks; goals, yearly resolutions and a year review; people and their birthdays.
+- **Money (NPR):** accounts, income, expenses, transfers and refunds; split purchases, tags and receipts; bills, debts both ways, savings goals, budgets and reports.
+- **Documents:** files and photos in private cloud storage, with folders, versions, academic details, expiry reminders and a trash.
+- **Vault:** Markdown notes with collections and links, a journal with moods, memories on a timeline, and bookmarks.
+
+Any reminder can be an alarm that rings until you answer it (installed iPhone app). Dates work in the English and Nepali calendars. Everything except document files works offline and is backed up to Supabase; **Sync now** also fetches changes from another phone. Profile exports all your data.
 
 ## Requirements
 
@@ -13,10 +21,10 @@ A private personal app for Android and iOS that brings tasks, goals, habits, mon
 ## First-time setup
 
 1. **Install:** `npm install`
-2. **Supabase database:** in your project's SQL Editor, run each file in `supabase/migrations/` in name order (`20261215000001_…`, `20261216000001_…`, `20261216000002_…`, `20261217000001_…`, `20261218000001_…`, `20261219000001_…`).
+2. **Supabase database:** in your project's SQL Editor, run each file in `supabase/migrations/` in name order. `20261224000003_…` also creates the private `documents` storage bucket.
 3. **Lock down sign-ups:** Authentication → Sign In / Providers → turn off "Allow new users to sign up".
 4. **Your account:** Authentication → Users → Add user → Create new user (tick "Auto Confirm User").
-5. **Check the privacy rules:** run `supabase/tests/rls-check.sql` in the SQL Editor ("Run without RLS" if asked). All 35 rows should say PASS.
+5. **Check the privacy rules:** run `supabase/tests/rls-check.sql` in the SQL Editor ("Run without RLS" if asked). All 48 rows should say PASS.
 6. **Settings:** copy `.env.example` to `.env` and fill in the Project URL and the **publishable** key (Project Settings → Data API / API Keys). Never use the secret key; `.env` is never committed.
 
 ## Run it

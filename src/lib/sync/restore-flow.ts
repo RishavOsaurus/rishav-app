@@ -6,13 +6,23 @@ import { notifyLocalChange } from '@/lib/local-changes';
 import { getSupabase } from '@/lib/supabase';
 
 import { supabaseTables, type CloudTables } from './cloud';
-import {
-  cloudSummary,
-  growthSummary,
-  isLocalEmpty,
-  peopleCount,
-  restoreFromCloud,
-} from './restore';
+import type { SyncedTable } from './outbox';
+import { isLocalEmpty, restoreFromCloud } from './restore';
+
+/** What the offer mentions: table, one, many. */
+const OFFERED: readonly [SyncedTable, string, string][] = [
+  ['tasks', 'task', 'tasks'],
+  ['projects', 'project', 'projects'],
+  ['habits', 'habit', 'habits'],
+  ['goals', 'goal', 'goals'],
+  ['people', 'person', 'people'],
+  ['accounts', 'money account', 'money accounts'],
+  ['documents', 'document', 'documents'],
+  ['notes', 'note', 'notes'],
+  ['journal_entries', 'journal entry', 'journal entries'],
+  ['memories', 'memory', 'memories'],
+  ['bookmarks', 'bookmark', 'bookmarks'],
+];
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -47,19 +57,11 @@ export async function offerRestoreIfEmpty(
   cloud: CloudTables = supabaseTables(getSupabase()),
 ) {
   if (!(await isLocalEmpty(getAppDb()))) return;
-  const [{ tasks, projects }, { habits, goals }, people] = await Promise.all([
-    cloudSummary(cloud),
-    growthSummary(cloud),
-    peopleCount(cloud),
-  ]);
-  if (tasks + projects + habits + goals + people === 0) return;
-  const parts = [
-    tasks ? count(tasks, 'task', 'tasks') : null,
-    projects ? count(projects, 'project', 'projects') : null,
-    habits ? count(habits, 'habit', 'habits') : null,
-    goals ? count(goals, 'goal', 'goals') : null,
-    people ? count(people, 'person', 'people') : null,
-  ].filter((p): p is string => p !== null);
+  const counts = await Promise.all(OFFERED.map(([table]) => cloud.count(table)));
+  const parts = OFFERED.flatMap(([, one, many], i) =>
+    counts[i] > 0 ? [count(counts[i], one, many)] : [],
+  );
+  if (parts.length === 0) return;
   const what =
     parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
   Alert.alert('Restore your backup?', `Your cloud backup has ${what}. Put them on this phone?`, [

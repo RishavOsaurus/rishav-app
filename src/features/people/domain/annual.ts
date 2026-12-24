@@ -71,6 +71,28 @@ export function bsDayExists(month: number, day: number, year: number): boolean {
   return length !== null && day <= length;
 }
 
+/**
+ * Yearly dates on each day of a range, past or future. A date with a known
+ * year doesn't show before that year (nobody has a birthday before being born).
+ */
+export function datesBetween<T extends AnnualDate & { calendar?: CalendarKind }>(
+  dates: readonly T[],
+  from: LocalDate,
+  to: LocalDate,
+): Record<LocalDate, { item: T; years: number | null }[]> {
+  const out: Record<LocalDate, { item: T; years: number | null }[]> = {};
+  for (const item of dates) {
+    const cal = item.calendar ?? 'ad';
+    for (let year = yearOf(from, cal); year <= yearOf(to, cal); year += 1) {
+      if (item.year !== null && year < item.year) continue;
+      const on = occurrenceIn(item, year);
+      if (on === null || on < from || on > to) continue;
+      (out[on] ??= []).push({ item, years: yearsAt(item.year, on, cal) });
+    }
+  }
+  return out;
+}
+
 export type Upcoming<T> = { item: T; on: LocalDate; inDays: number; years: number | null };
 
 /**

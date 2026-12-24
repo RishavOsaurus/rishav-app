@@ -79,3 +79,10 @@ jest.mock('expo-updates', () => ({
 // Alarms: an in-memory fake. Jest looks like Expo Go, where alarms are off, so
 // tests about alarms also mock '@/lib/alarms/native' to return it.
 jest.mock('react-native-alarm-scheduler', () => require('./alarms-fake').createAlarmsFake());
+
+// Files, pickers, sharing and the in-app browser: in-memory (jest/files-fake.js).
+jest.mock('expo-file-system', () => require('./files-fake').fileSystem);
+jest.mock('expo-document-picker', () => require('./files-fake').documentPicker);
+jest.mock('expo-image-picker', () => require('./files-fake').imagePicker);
+jest.mock('expo-sharing', () => require('./files-fake').sharing);
+jest.mock('expo-web-browser', () => require('./files-fake').webBrowser);

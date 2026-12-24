@@ -3,11 +3,15 @@ import type { AlertStyle } from './alert-style';
 /** iOS keeps at most 64 pending notifications per app; leave headroom. */
 export const MAX_SCHEDULED = 60;
 
+export const REMINDER_KINDS = ['task', 'habit', 'person', 'link'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
+
 export type DesiredReminder = {
   id: string;
-  /** Tasks by default; a habit's daily reminder has kind 'habit', a birthday or date 'person'. */
-  kind?: 'task' | 'habit' | 'person';
-  /** The task's id; the habit's for 'habit'; the person's for 'person'. */
+  /** Tasks by default; a habit's daily reminder has kind 'habit', a birthday or date 'person';
+   * a bill, debt or document 'link' (nothing to tick, a tap opens its page). */
+  kind?: ReminderKind;
+  /** The task's id; the habit's for 'habit'; the person's for 'person'; for 'link' the page, e.g. "bill/<id>". */
   task_id: string;
   /** For a habit: the local day (YYYY-MM-DD) this reminder is for. */
   day?: string;
@@ -22,7 +26,11 @@ export type ScheduledNotification = { identifier: string; signature: string | nu
 
 /** What a scheduled notification must match; any change means reschedule. */
 const signaturePrefix = (r: DesiredReminder) =>
-  r.kind === 'habit' ? `habit:${r.day}:` : r.kind === 'person' ? 'person:' : '';
+  r.kind === 'habit'
+    ? `habit:${r.day}:`
+    : r.kind === 'person' || r.kind === 'link'
+      ? `${r.kind}:`
+      : '';
 
 export const signatureOf = (r: DesiredReminder) =>
   `${signaturePrefix(r)}${r.task_id}|${r.fire_at}|${r.title}${r.body ? `|${r.body}` : ''}`;

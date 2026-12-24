@@ -14,13 +14,15 @@ import { syncReminders } from '@/lib/notifications/scheduler';
 import { SNOOZE_MINUTES } from '@/lib/notifications/snooze';
 import { todayLocal } from '@/lib/time';
 import { setCount } from '@/features/growth/data/habit-logs-repo';
-import { isHabitAlarmLive, listHabitReminders } from '@/features/growth/data/habit-reminders';
+import { isHabitAlarmLive } from '@/features/growth/data/habit-reminders';
 import { getHabit } from '@/features/growth/data/habits-repo';
 import { habitHref } from '@/features/growth/routes';
-import { isPersonAlarmLive, listPersonReminders } from '@/features/people/data/person-reminders';
+import { isPersonAlarmLive } from '@/features/people/data/person-reminders';
 import { personHref } from '@/features/people/routes';
+import { listAllReminders } from '@/features/links/all-reminders';
+import { isLinkAlarmLive, linkHref } from '@/features/links/link-reminders';
 
-import { isTaskAlarmLive, listFutureReminders, moveReminder } from './data/reminders-repo';
+import { isTaskAlarmLive, moveReminder } from './data/reminders-repo';
 import { setTaskDone } from './data/tasks-repo';
 import { PLAN_KEY } from './hooks/use-plan';
 
@@ -29,18 +31,13 @@ const isLive = ({ kind, reminderId, targetId, day }: AlarmInfo) =>
     ? isHabitAlarmLive(getAppDb(), targetId, day ?? '')
     : kind === 'person'
       ? isPersonAlarmLive(getAppDb(), reminderId)
-      : isTaskAlarmLive(getAppDb(), reminderId);
+      : kind === 'link'
+        ? isLinkAlarmLive(getAppDb(), targetId, reminderId)
+        : isTaskAlarmLive(getAppDb(), reminderId);
 
 const syncPhone = () =>
-  syncReminders(
-    getAppDb(),
-    async (db, now) => [
-      ...(await listFutureReminders(db, now)),
-      ...(await listHabitReminders(db, now)),
-      ...(await listPersonReminders(db, now)),
-    ],
-    undefined,
-    (_db, wanted, now) => syncAlarms(wanted, isLive, now),
+  syncReminders(getAppDb(), listAllReminders, undefined, (_db, wanted, now) =>
+    syncAlarms(wanted, isLive, now),
   );
 
 /** Ticks the habit for that day. */
@@ -49,7 +46,7 @@ const finishHabit = async (habitId: string, day: string) => {
   if (habit) await setCount(getAppDb(), habit.id, day, habit.target, todayLocal());
 };
 
-/** Done on a ringing alarm. A birthday has nothing to tick. */
+/** Done on a ringing alarm. A birthday, bill, debt or document has nothing to tick. */
 async function finishAlarm({ kind, targetId, day }: AlarmInfo): Promise<void> {
   if (kind === 'task') await setTaskDone(getAppDb(), targetId, true);
   else if (kind === 'habit') await finishHabit(targetId, day ?? '');
@@ -81,6 +78,10 @@ export function RemindersRuntime() {
       }
       if (intent.kind === 'open-person') {
         router.push(personHref(intent.personId));
+        return;
+      }
+      if (intent.kind === 'open-link') {
+        router.push(linkHref(intent.page));
         return;
       }
       if (intent.kind === 'open-habit') {

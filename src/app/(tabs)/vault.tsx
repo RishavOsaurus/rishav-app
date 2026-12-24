@@ -1,3 +1,3 @@
-import { VaultScreen } from '@/features/vault/vault-screen';
+import { VaultScreen } from '@/features/vault/screens/vault-screen';
 
 export default VaultScreen;

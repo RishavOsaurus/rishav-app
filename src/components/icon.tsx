@@ -38,6 +38,16 @@ const icons = {
   pause: { ios: 'pause', android: 'pause' },
   play: { ios: 'play', android: 'play_arrow' },
   archive: { ios: 'archivebox', android: 'archive' },
+  holiday: { ios: 'sun.max', android: 'sunny' },
+  pin: { ios: 'pin', android: 'push_pin' },
+  pinFilled: { ios: 'pin.fill', android: 'keep' },
+  note: { ios: 'note.text', android: 'notes' },
+  journal: { ios: 'book.closed', android: 'book' },
+  memory: { ios: 'sparkles', android: 'auto_awesome' },
+  bookmark: { ios: 'bookmark', android: 'bookmark' },
+  photo: { ios: 'photo', android: 'image' },
+  star: { ios: 'star', android: 'star' },
+  starFilled: { ios: 'star.fill', android: 'star_rate' },
   minus: { ios: 'minus', android: 'remove' },
 } as const satisfies Record<string, SymbolName>;
 

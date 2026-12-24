@@ -13,6 +13,9 @@ const INSTANT_COLUMNS = new Set([
   'fire_at',
   'finished_at',
   'archived_at',
+  'paused_at',
+  'closed_at',
+  'trashed_at',
 ]);
 
 /** True when this phone has no backed-up data of its own (a new install or a reset). */
@@ -34,6 +37,9 @@ export async function growthSummary(cloud: CloudTables): Promise<GrowthSummary> 
 
 /** How many people the backup holds (2c), for the restore offer. */
 export const peopleCount = (cloud: CloudTables): Promise<number> => cloud.count('people');
+
+/** How many money accounts the backup holds (3a), for the restore offer. */
+export const accountCount = (cloud: CloudTables): Promise<number> => cloud.count('accounts');
 
 export async function cloudSummary(cloud: CloudTables): Promise<CloudSummary> {
   const [projects, tasks] = await Promise.all([cloud.count('projects'), cloud.count('tasks')]);
@@ -60,6 +66,7 @@ export async function restoreFromCloud(db: Db, cloud: CloudTables): Promise<numb
   }
 
   let restored = 0;
+  const waiting = (await db.get('SELECT 1 AS x FROM sync_outbox LIMIT 1')) !== null;
   await db.transaction(async (tx) => {
     for (const table of SYNCED_TABLES) {
       const local = new Set(
@@ -67,6 +74,7 @@ export async function restoreFromCloud(db: Db, cloud: CloudTables): Promise<numb
       );
       for (const raw of all.get(table) ?? []) {
         const row = normalize(raw, local);
+        if (!(await makeRoom(tx, table, row))) continue;
         const columns = Object.keys(row);
         const updates = columns
           .filter((c) => c !== 'id')
@@ -77,11 +85,54 @@ export async function restoreFromCloud(db: Db, cloud: CloudTables): Promise<numb
            ON CONFLICT (id) DO UPDATE SET ${updates} WHERE excluded.updated_at > ${table}.updated_at`,
           columns.map((c) => row[c]),
         );
+        // An older change still waiting here mustn't overwrite the newer one later.
+        if (waiting) {
+          await tx.run(
+            `DELETE FROM sync_outbox WHERE entity = ? AND entity_id = ?
+               AND json_extract(payload, '$.updated_at') < ?`,
+            [table, row.id, row.updated_at],
+          );
+        }
         restored += 1;
       }
     }
   });
   return restored;
+}
+
+/**
+ * Two phones can each make a row where only one may exist: a habit's count for
+ * a day, or a person's birthday. The newest stays. False when that's the one
+ * already here, so the backup's copy is left out.
+ */
+async function makeRoom(
+  tx: Db,
+  table: SyncedTable,
+  row: Record<string, SqlValue>,
+): Promise<boolean> {
+  let rival: { id: string; updated_at: string } | null = null;
+  if (table === 'habit_logs') {
+    rival = await tx.get(
+      'SELECT id, updated_at FROM habit_logs WHERE habit_id = ? AND day = ? AND id <> ?',
+      [row.habit_id, row.day, row.id],
+    );
+  } else if (table === 'important_dates' && row.kind === 'birthday' && row.deleted_at === null) {
+    rival = await tx.get(
+      `SELECT id, updated_at FROM important_dates
+       WHERE person_id = ? AND kind = 'birthday' AND deleted_at IS NULL AND id <> ?`,
+      [row.person_id, row.id],
+    );
+  }
+  if (!rival) return true;
+  const same = await tx.get<{ updated_at: string }>(
+    `SELECT updated_at FROM ${table} WHERE id = ?`,
+    [row.id],
+  );
+  const incoming = String(row.updated_at);
+  if (rival.updated_at >= incoming || (same && same.updated_at >= incoming)) return false;
+  await tx.run(`DELETE FROM ${table} WHERE id = ?`, [rival.id]);
+  await tx.run('DELETE FROM sync_outbox WHERE entity = ? AND entity_id = ?', [table, rival.id]);
+  return true;
 }
 
 /** Keeps only the phone's columns and puts instants in the phone's format. */

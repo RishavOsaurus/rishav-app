@@ -1,15 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { Alert, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
+import { tryOrTell } from '@/lib/confirm';
 import { backUp, refreshPending } from '@/lib/sync/backup-engine';
 import { useBackupStatus } from '@/lib/sync/backup-status';
-import { runRestore } from '@/lib/sync/restore-flow';
 
 import { backupMessage } from './backup-message';
+import { syncNow } from './sync-now';
 
 /** Cloud backup status and a "Back up now" button. */
 export function BackupSection() {
@@ -21,11 +22,22 @@ export function BackupSection() {
     refreshPending().catch(() => {});
   }, []);
 
+  const [syncing, setSyncing] = useState(false);
+  const sync = () =>
+    void tryOrTell(async () => {
+      setSyncing(true);
+      try {
+        await syncNow(queryClient);
+      } finally {
+        setSyncing(false);
+      }
+    });
+
   return (
     <Card className="gap-md">
       <ThemedText tone="muted" variant="subhead">
-        Your tasks and projects live on this phone and are copied to your private cloud space, so a
-        new phone can get them back.
+        Everything you add lives on this phone and is copied to your private cloud space, so a new
+        phone can get them back.
       </ThemedText>
       <View accessible accessibilityLiveRegion="polite">
         <ThemedText tone={message.tone} weight="medium">
@@ -39,19 +51,17 @@ export function BackupSection() {
         onPress={() => backUp({ force: true }).catch(() => {})}
       />
       <Button
-        title="Restore from backup"
+        title="Sync now"
         variant="ghost"
-        onPress={() =>
-          Alert.alert(
-            'Restore from backup?',
-            'Brings back anything from your cloud backup that isn’t on this phone. Anything newer on this phone is kept.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Restore', onPress: () => void runRestore(queryClient) },
-            ],
-          )
-        }
+        loading={syncing}
+        disabled={syncing || status.state === 'uploading'}
+        accessibilityHint="Sends what's waiting and fetches anything newer from the cloud"
+        onPress={sync}
       />
+      <ThemedText variant="footnote" tone="muted" className="px-xs">
+        Changes back up by themselves. Sync now also brings back anything this phone is missing. The
+        newest change always wins.
+      </ThemedText>
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 -- The Rishav App · Row Level Security check
 -- Paste into the Supabase SQL Editor and run, AFTER the migration and AFTER
--- creating your account (and after the Phase 2a, 2b and 2c migrations).
+-- creating your account (and after every other migration, up to the vault).
 -- Every row of the result should say PASS.
 --
 -- It impersonates three people inside the database (no real second account
@@ -20,6 +20,8 @@ declare
   h_id uuid := gen_random_uuid();
   res_id uuid := gen_random_uuid();
   pers_id uuid := gen_random_uuid();
+  acc_id uuid := gen_random_uuid();
+  doc_id uuid := gen_random_uuid();
   bs_check text[];
   c int;
   outcome text;
@@ -383,6 +385,113 @@ begin
     r := r || array['Another user overwrites your person by its id', 'blocked', outcome];
     r := r || bs_check;
 
+    raise exception 'undo';
+  exception when raise_exception then null;
+  end;
+
+  -- 36. Signed-out visitor reads transactions.
+  begin
+    set local role anon;
+    begin
+      select count(*) into c from public.transactions;
+      outcome := c || ' rows';
+    exception when insufficient_privilege then
+      outcome := 'blocked';
+    end;
+    raise exception 'undo';
+  exception when raise_exception then null;
+  end;
+  r := r || array['Signed-out visitor reads transactions', 'blocked', outcome];
+
+  -- 37-40. You add an account and an expense; then another user tries to see,
+  -- change or use them. Needs migration 20261224000002_money_tables.sql.
+  begin
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+
+    insert into public.accounts (id, name, type, created_at, updated_at) values (acc_id, 'RLS check', 'cash', now(), now());
+    insert into public.transactions (id, type, amount, account_id, day, category, created_at, updated_at)
+      values (gen_random_uuid(), 'expense', 100, acc_id, current_date, 'food', now(), now());
+    select count(*) into c from public.transactions where account_id = acc_id and user_id = owner_id;
+    r := r || array['You back up an account and an expense', '1 rows', c || ' rows'];
+
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', stranger_id, 'role', 'authenticated')::text, true);
+
+    select count(*) into c from (
+      select id from public.accounts where id = acc_id
+      union all select id from public.transactions where account_id = acc_id
+    ) visible;
+    r := r || array['Another user reads your money', '0 rows', c || ' rows'];
+
+    update public.accounts set opening_balance = 1 where id = acc_id;
+    get diagnostics c = row_count;
+    r := r || array['Another user changes your account', '0 rows', c || ' rows'];
+
+    begin
+      insert into public.transactions (id, type, amount, account_id, day, category, created_at, updated_at)
+        values (gen_random_uuid(), 'expense', 100, acc_id, current_date, 'food', now(), now());
+      outcome := 'allowed';
+    exception when foreign_key_violation or insufficient_privilege then
+      outcome := 'blocked';
+    end;
+    r := r || array['Another user adds a transaction to your account', 'blocked', outcome];
+
+    raise exception 'undo';
+  exception when raise_exception then null;
+  end;
+
+  -- 41-42. Every table, including any added later: locked, and closed to visitors.
+  select count(*) into c from pg_class t join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public' and t.relkind = 'r' and not t.relrowsecurity;
+  r := r || array['Tables without Row Level Security', '0 tables', c || ' tables'];
+  select count(*) into c from pg_class t join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public' and t.relkind = 'r'
+      and has_table_privilege('anon', t.oid, 'select, insert, update, delete');
+  r := r || array['Tables a signed-out visitor can touch', '0 tables', c || ' tables'];
+
+  -- 43. The files' bucket is private.
+  select case when public then 'public' else 'private' end into outcome
+    from storage.buckets where id = 'documents';
+  r := r || array['The documents bucket', 'private', coalesce(outcome, 'missing')];
+
+  -- 44-48. You add a document and its file; then another user tries to reach them.
+  begin
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', owner_id, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    insert into public.documents (id, name, created_at, updated_at) values (doc_id, 'RLS check', now(), now());
+    insert into public.document_versions (id, document_id, version, storage_path, file_name, file_type, file_size, created_at, updated_at)
+      values (gen_random_uuid(), doc_id, 1, owner_id || '/rls-check.pdf', 'a.pdf', 'application/pdf', 1, now(), now());
+    insert into storage.objects (bucket_id, name) values ('documents', owner_id || '/rls-check.pdf');
+    select count(*) into c from storage.objects where bucket_id = 'documents' and name = owner_id || '/rls-check.pdf';
+    r := r || array['You add a document and its file', '1 rows', c || ' rows'];
+
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', stranger_id, 'role', 'authenticated')::text, true);
+    select count(*) into c from (
+      select id from public.documents where id = doc_id
+      union all select id from public.document_versions where document_id = doc_id
+    ) visible;
+    r := r || array['Another user reads your documents', '0 rows', c || ' rows'];
+    select count(*) into c from storage.objects where bucket_id = 'documents';
+    r := r || array['Another user finds your files', '0 rows', c || ' rows'];
+    begin
+      insert into storage.objects (bucket_id, name) values ('documents', owner_id || '/planted.pdf');
+      outcome := 'allowed';
+    exception when insufficient_privilege then
+      outcome := 'blocked';
+    end;
+    r := r || array['Another user puts a file in your folder', 'blocked', outcome];
+    begin
+      insert into public.document_versions (id, document_id, version, storage_path, file_name, file_type, file_size, created_at, updated_at)
+        values (gen_random_uuid(), doc_id, 2, stranger_id || '/x.pdf', 'x.pdf', 'application/pdf', 1, now(), now());
+      outcome := 'allowed';
+    exception when foreign_key_violation or insufficient_privilege then
+      outcome := 'blocked';
+    end;
+    r := r || array['Another user adds a version to your document', 'blocked', outcome];
     raise exception 'undo';
   exception when raise_exception then null;
   end;

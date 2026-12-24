@@ -11,8 +11,10 @@ How to run The Rishav App, its settings, and fixes for problems we've hit.
 | iPhone builds and updates | GitHub Actions (`.github/workflows/`), started by hand | Builds go to the Releases page; updates go through Expo (channel `live`) |
 | Local database | On the phone (`rishav.db`, SQLite) | Created and migrated automatically on launch |
 | Sign-in and cloud data | Supabase (your project) | Schema in `supabase/migrations/`; privacy check in `supabase/tests/rls-check.sql` |
-| Cloud backup | Phone → Supabase tables `projects`, `tasks`, `subtasks`, `task_reminders`, `goals`, `milestones`, `habits`, `habit_logs`, `resolutions`, `resolution_habits`, `people`, `important_dates` | Every change is queued on the phone (`sync_outbox`) and uploaded at start, 1.5 s after changes, on returning to the app and when the connection returns |
-| Reminders | The phone's own notification system | Task reminders, habit reminders (one per due day, 7 days ahead) and birthday/date reminders (the day before and on the day, 9:00 unless changed, next occurrence only) share the nearest 60 slots; rescheduled at start, on returning to the app and after every change |
+| Cloud backup | Phone → Supabase tables `projects`, `tasks`, `subtasks`, `task_reminders`, `goals`, `milestones`, `habits`, `habit_logs`, `resolutions`, `resolution_habits`, `people`, `important_dates`, `accounts`, `categories`, `transactions`, and for the rest of the app: `recurring_transactions`, `transaction_splits`, `budgets`, `savings_goals`, `savings_contributions`, `debts`, `debt_repayments`, `document_folders`, `documents`, `document_versions`, `collections`, `notes`, `journal_entries`, `memories`, `bookmarks` | Every change is queued on the phone (`sync_outbox`) and uploaded at start, 1.5 s after changes, on returning to the app and when the connection returns |
+| Document files | Supabase Storage, private bucket `documents`, as `<your user id>/<document id>/<file id>` | 50 MB per file. Opened through a link that works for one minute. Never kept on the phone. The free Supabase plan holds 1 GB |
+| Settings of Home, theme and calendar | On the phone only (`expo-sqlite/kv-store`) | Not backed up: a new phone starts with the usual ones |
+| Reminders | The phone's own notification system | Task reminders, habit reminders (one per due day, 7 days ahead) and birthday/date reminders (the day before and on the day, 9:00 unless changed, next occurrence only), and bill, debt and document reminders share the nearest 60 slots; rescheduled at start, on returning to the app and after every change |
 | Alarms | The iPhone's own alarm system (AlarmKit, iOS 26 or newer), installed app only | Reminders set to **Alarm**. The 20 soonest are set as alarms; the rest wait as notifications until they're among the 20. **Done** opens the app and ticks the task or habit. **Snooze** rings again after 10 minutes without the app, through `patches/react-native-alarm-scheduler+1.1.1.patch` |
 
 ## Settings (`.env`, never committed)
@@ -48,9 +50,11 @@ The builds can't see `.env`, so the same values are saved on GitHub: the project
 - The Expo terminal logs `[db] up to date at version N` (or `[db] migrated …`) on launch.
 - Signed out: the app shows only the sign-in screen. Signed in: it opens on Home and Profile shows your email.
 - App lock: on launch, and after more than a minute away, the app is covered until Face ID or the passcode unlocks it.
-- Supabase: running `supabase/tests/rls-check.sql` in the SQL Editor shows 35 × PASS.
+- Supabase: running `supabase/tests/rls-check.sql` in the SQL Editor shows 48 × PASS.
 - Backup: Profile → Backup says "Everything is backed up." Rows appear in Supabase → Table Editor → `tasks`.
 - Reminders: a reminder 2 minutes ahead fires with the app closed.
+- Documents: add a photo, open it, then look in Supabase → Storage → `documents`: the file is there.
+- Export: Profile → Your data → **Export everything** opens the share sheet with a `.json` file.
 - Alarms: a task reminder set to **Alarm**, 2 minutes ahead, rings with the phone locked and on silent. Snooze rings again 10 minutes later; Done ticks the task.
 
 ## The installed app (iPhone)
@@ -106,10 +110,18 @@ GitHub → Actions → **Send update** → **Run workflow**. Then open the app, 
 | Profile → Backup says "The cloud refused the sign-in" | Session expired or the RLS rules changed | Sign out and in again; re-run `rls-check.sql` |
 | Reminders never show | Notifications off for Expo Go (or the app) | iPhone Settings → Notifications → Expo Go → Allow. The task screen shows a warning while they're off |
 | A reminder shows late or not at all with the phone in Low Power / Focus mode | iOS holds notifications in some Focus modes | Allow Expo Go (the app) in that Focus mode |
-| New phone shows no tasks | Restore wasn't accepted at first launch | Profile → Backup → **Restore from backup** |
+| New phone shows no tasks | Restore wasn't accepted at first launch | Profile → Backup → **Sync now** |
+| Two phones show different things | Each phone sends its changes by itself but fetches only when asked | Profile → Backup → **Sync now** on both. The newest change of each item wins |
+| "Files are kept online" when opening a document | No connection. Files are never kept on the phone | Connect and try again. The document's details work offline |
+| "The file wasn’t uploaded" | No connection, or the `documents` bucket is missing | Check the connection. In Supabase → Storage there should be a private bucket `documents`; if not, run `supabase/migrations/20261224000003_document_tables.sql` |
+| A file is in Supabase Storage but not in the app | The app was deleted in the middle of an upload | Safe to delete in Supabase → Storage. Otherwise the app clears unfinished uploads itself |
+| Nepali text looks wrong in Excel | The file was opened in an older Excel as plain text | Excel → Data → From Text/CSV → File origin: UTF-8 |
 | "Pick from contacts" asks for Contacts access | Reading the chosen contact goes through the phone's contact store, which needs permission once | Allow it, or on iOS 18 choose **Select Contacts** to share only some. The app copies only the contact you pick; nothing else is read |
 | A Nepali date shows in AD, or the picker says it's outside the Nepali calendar range | The BS month table (from `nepali-date-converter`) covers 2000–2090 BS only | Expected for dates before 14 Apr 1943 or after mid-April 2034. Updating the package (`npm install nepali-date-converter@latest`) brings newer years when they're published |
 | A Nepali birthday or BS repeat lands a day early in some years | That BS month has fewer days that year (e.g. Asar 31 instead of 32) | By design: it falls on the month's last day |
+| An account's balance differs from the real one | Something wasn't added, or was added twice | Open the account → **Correct the balance**. The difference is noted and doesn't count as income or spending |
+| An account can't be deleted | It has transactions | Pen → **Archive account**. Its history stays |
+| Calendar shows few holidays after Baisakh | The government's list for the new year isn't in the app yet (published around Falgun) | Add the year to `NOTICES` in `src/lib/calendar/holidays.ts` from the Nepal Gazette notice, then send an update |
 | "Contacts not allowed" when picking | Contacts access was refused | iPhone Settings → Expo Go (later: The Rishav App) → Contacts → allow. Typing people in always works |
 | A birthday reminder doesn't show weeks ahead in the phone's list | Only the nearest 60 reminders are booked; later ones are booked as earlier ones pass | Nothing to fix: it's booked well before the day |
 | Habit reminders stopped after a long time away | Habit reminders are scheduled 7 days ahead and topped up whenever the app opens | Open the app once; they're rescheduled straight away |

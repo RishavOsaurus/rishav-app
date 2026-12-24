@@ -43,7 +43,8 @@ describe('the Nepali calendar on screen', () => {
       screen.getByRole('header', { name: new RegExp(`^${monthTitle(monthOf(today, 'bs'))}, `) }),
     ).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: `${spokenDate(today, 'bs')}, today` }),
+      // A holiday today adds its name after this.
+      screen.getByRole('button', { name: new RegExp(`^${spokenDate(today, 'bs')}, today`) }),
     ).toBeOnTheScreen();
   });
 
