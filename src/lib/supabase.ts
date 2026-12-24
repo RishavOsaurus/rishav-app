@@ -1,7 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 
 import { readEnv } from './env';
+import { waitWhileLocked } from './locked-store';
 import { createChunkedStorage } from './secure-storage';
 
 let client: SupabaseClient | null = null;
@@ -17,7 +19,8 @@ export function getSupabase(): SupabaseClient {
 
   client = createClient(env.supabaseUrl, env.supabasePublishableKey, {
     auth: {
-      storage: createChunkedStorage(), // session lives in the Keychain / Keystore
+      // The session lives in the Keychain / Keystore, unreadable while the phone is locked.
+      storage: createChunkedStorage(waitWhileLocked(SecureStore, () => AppState.currentState)),
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false, // no URLs to read a session from on a phone

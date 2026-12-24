@@ -56,3 +56,9 @@ No conflicts. Rule 5: protected files are copied in by the owner. Rule 8: no new
 - Beyond the 20 soonest, an alarm waits as a notification, so it's never lost if the app isn't opened.
 - The owner switched to SideStore, so the guides lead with it.
 - Build number is now 2, so Profile → About shows which build is installed.
+
+## Result (2026-12-24)
+
+- 591 tests, types, lint and formatting pass. GitHub run 51414209966 built release `ios-1.0.0-2` (build 2) first time.
+- The Snooze patch is in the built app, and the fingerprint changed, so updates made for this build can't reach build 1.
+- Still to prove on the owner's phone: Snooze while locked with the app closed (twice in a row), Done, a habit and a birthday alarm, and data kept after installing over build 1.
